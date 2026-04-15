@@ -5,6 +5,7 @@
         "restaurantNotFoundDesc": "The restaurant you're looking for doesn't exist or is currently inactive.",
         "searchPlaceholder": "Search for dishes",
         "allCategories": "All",
+        "popular": "🔥 Popular",
         "noItems": "No items found",
         "notAvailable": "Not Available",
         "add": "ADD"

@@ -97,8 +97,11 @@ const CustomerMenu: React.FC = () => {
     return item.category;
   };
 
+  const hasFeatured = menuItems.some((item) => item.is_featured && item.is_available);
+
   const categories = [
     "all",
+    ...(hasFeatured ? ["popular"] : []),
     ...menuCategories.map((c) => c.name),
   ];
 
@@ -111,7 +114,9 @@ const CustomerMenu: React.FC = () => {
         .includes(searchTerm.toLowerCase());
     const itemCategoryName = getCategoryName(item);
     const matchesCategory =
-      categoryFilter === "all" || itemCategoryName === categoryFilter;
+      categoryFilter === "all" ||
+      (categoryFilter === "popular" && item.is_featured) ||
+      itemCategoryName === categoryFilter;
     return matchesSearch && matchesCategory && item.is_available;
   });
 
@@ -290,7 +295,7 @@ const CustomerMenu: React.FC = () => {
                     : "bg-gray-100 text-gray-600"
                     }`}
                 >
-                  {category === "all" ? t('menu.allCategories') : category}
+                  {category === "all" ? t('menu.allCategories') : category === "popular" ? t('menu.popular') : category}
                 </button>
               ))}
             </div>
