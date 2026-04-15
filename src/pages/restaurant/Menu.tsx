@@ -601,16 +601,52 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
 
         {/* Sizes */}
         <div>
-          <label className="label mb-3">Sizes (Optional)</label>
+          <label className="label mb-2">Sizes (Optional)</label>
+          {/* Quick templates */}
+          {formData.sizes.length === 0 && (
+            <div className="flex flex-wrap gap-2 mb-3">
+              <span className="text-xs text-text-secondary py-1">Quick add:</span>
+              {[
+                { label: "S / M / L", names: ["Small", "Medium", "Large"] },
+                { label: "S / M / L / XL", names: ["Small", "Medium", "Large", "Family"] },
+                { label: "Regular / Large", names: ["Regular", "Large"] },
+                { label: "Half / Full", names: ["Half", "Full"] },
+              ].map((template) => (
+                <button
+                  key={template.label}
+                  type="button"
+                  onClick={() =>
+                    setFormData({
+                      ...formData,
+                      sizes: template.names.map((name) => ({ name, price: 0 })),
+                    })
+                  }
+                  className="px-3 py-1 text-xs rounded-full border border-accent/30 text-accent hover:bg-accent/5 transition-colors"
+                >
+                  {template.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="space-y-2 mb-3">
             {formData.sizes.map((size, index) => (
               <div
                 key={index}
-                className="flex items-center justify-between p-3 bg-bg-subtle rounded-lg"
+                className="flex items-center gap-2 p-3 bg-bg-subtle rounded-lg"
               >
-                <span className="text-text">
-                  {size.name} - {formatCurrency(size.price)}
-                </span>
+                <span className="text-text flex-1">{size.name}</span>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={size.price || ""}
+                  onChange={(e) => {
+                    const updated = [...formData.sizes];
+                    updated[index] = { ...size, price: parseFloat(e.target.value) || 0 };
+                    setFormData({ ...formData, sizes: updated });
+                  }}
+                  placeholder="Price"
+                  className="w-24"
+                />
                 <button
                   type="button"
                   onClick={() => removeSize(index)}
@@ -623,7 +659,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
           </div>
           <div className="flex gap-2">
             <Input
-              placeholder="Size name"
+              placeholder="Custom size name"
               value={newSize.name}
               onChange={(e) => setNewSize({ ...newSize, name: e.target.value })}
             />
