@@ -86,13 +86,13 @@ const LoginPage: React.FC = () => {
       const userData = loginData[0];
 
       // Check if restaurant is active
-      if (!userData.restaurant_is_active) {
-        setError(
-          "Your restaurant account has been deactivated. Please contact support."
-        );
-        setLoading(false);
-        return;
-      }
+      // if (!userData.restaurant_is_active) {
+      //   setError(
+      //     "Your restaurant account has been deactivated. Please contact support."
+      //   );
+      //   setLoading(false);
+      //   return;
+      // }
 
       // Login successful - store user data in localStorage
       localStorage.setItem(
