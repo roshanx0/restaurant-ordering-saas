@@ -1,5 +1,5 @@
 import { supabase } from "../config/supabase";
-import type { Order, MenuItem } from "../config/supabase";
+import type { Order, MenuItem, MenuCategory } from "../config/supabase";
 
 /**
  * Restaurant API Service
@@ -148,6 +148,46 @@ export const deleteMenuItem = async (itemId: string) => {
   const { error } = await supabase.from("menu_items").delete().eq("id", itemId);
 
   return !error;
+};
+
+// =====================================================
+// Menu Categories
+// =====================================================
+
+// Fetch categories for a restaurant
+export const getMenuCategories = async (
+  restaurantId: string
+): Promise<MenuCategory[]> => {
+  const { data, error } = await supabase
+    .from("menu_categories")
+    .select("*")
+    .eq("restaurant_id", restaurantId)
+    .eq("is_active", true)
+    .order("display_order", { ascending: true });
+
+  if (error) {
+    console.error("Error fetching categories:", error);
+    return [];
+  }
+  return data || [];
+};
+
+// Create a new category
+export const createMenuCategory = async (
+  restaurantId: string,
+  name: string
+): Promise<MenuCategory | null> => {
+  const { data, error } = await supabase
+    .from("menu_categories")
+    .insert([{ restaurant_id: restaurantId, name: name.trim() }])
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error creating category:", error);
+    return null;
+  }
+  return data;
 };
 
 // Create order (manual or from customer)

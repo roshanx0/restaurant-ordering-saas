@@ -62,9 +62,20 @@ export interface User {
   created_at: string;
 }
 
+export interface MenuCategory {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  description?: string;
+  display_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface MenuItem {
   id: string;
   restaurant_id: string;
+  category_id?: string;
   name: string;
   description?: string;
   base_price: number;

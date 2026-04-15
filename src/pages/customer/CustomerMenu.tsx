@@ -20,8 +20,9 @@ import {
 import {
   subscribeToMenuItems,
   createOrder,
+  getMenuCategories,
 } from "../../services/restaurantService";
-import type { MenuItem } from "../../config/supabase";
+import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency, isValidPhone } from "../../utils/helpers";
 import { supabase } from "../../config/supabase";
 
@@ -36,6 +37,7 @@ const CustomerMenu: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [restaurant, setRestaurant] = useState<any>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [menuCategories, setMenuCategories] = useState<MenuCategory[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -52,6 +54,8 @@ const CustomerMenu: React.FC = () => {
 
   useEffect(() => {
     if (restaurant?.id) {
+      getMenuCategories(restaurant.id).then(setMenuCategories);
+
       const subscription = subscribeToMenuItems(restaurant.id, (data) => {
         setMenuItems(data);
         setLoading(false);
@@ -82,17 +86,26 @@ const CustomerMenu: React.FC = () => {
     setRestaurant(data);
   };
 
+  const getCategoryName = (item: MenuItem): string | undefined => {
+    if (item.category_id) {
+      const cat = menuCategories.find((c) => c.id === item.category_id);
+      return cat?.name;
+    }
+    return item.category;
+  };
+
   const categories = [
     "all",
-    ...new Set(menuItems.map((item) => item.category).filter(Boolean)),
+    ...menuCategories.map((c) => c.name),
   ];
 
   const filteredItems = menuItems.filter((item) => {
     const matchesSearch = item.name
       .toLowerCase()
       .includes(searchTerm.toLowerCase());
+    const itemCategoryName = getCategoryName(item);
     const matchesCategory =
-      categoryFilter === "all" || item.category === categoryFilter;
+      categoryFilter === "all" || itemCategoryName === categoryFilter;
     return matchesSearch && matchesCategory && item.is_available;
   });
 

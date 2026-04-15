@@ -16,12 +16,15 @@ import {
   updateMenuItem,
   deleteMenuItem,
   toggleMenuItemAvailability,
+  getMenuCategories,
+  createMenuCategory,
 } from "../../services/restaurantService";
-import type { MenuItem } from "../../config/supabase";
+import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency } from "../../utils/helpers";
 
 const Menu: React.FC = () => {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -31,9 +34,16 @@ const Menu: React.FC = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [actionError, setActionError] = useState("");
 
+  const loadCategories = async (restaurantId: string) => {
+    const cats = await getMenuCategories(restaurantId);
+    setCategories(cats);
+  };
+
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem("user") || "{}");
     if (!user.restaurant_id) return;
+
+    loadCategories(user.restaurant_id);
 
     const subscription = subscribeToMenuItems(user.restaurant_id, (data) => {
       setMenuItems(data);
@@ -45,17 +55,26 @@ const Menu: React.FC = () => {
     };
   }, []);
 
-  const categories = [
+  const getCategoryName = (item: MenuItem): string | undefined => {
+    if (item.category_id) {
+      const cat = categories.find((c) => c.id === item.category_id);
+      return cat?.name;
+    }
+    return item.category;
+  };
+
+  const categoryFilterOptions = [
     "all",
-    ...new Set(menuItems.map((item) => item.category).filter(Boolean)),
+    ...categories.map((c) => c.name),
   ];
 
   const filteredItems = menuItems.filter((item) => {
     const matchesSearch = item.name
       .toLowerCase()
       .includes(searchTerm.toLowerCase());
+    const itemCategoryName = getCategoryName(item);
     const matchesCategory =
-      categoryFilter === "all" || item.category === categoryFilter;
+      categoryFilter === "all" || itemCategoryName === categoryFilter;
     return matchesSearch && matchesCategory;
   });
 
@@ -121,7 +140,7 @@ const Menu: React.FC = () => {
           />
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2">
-          {categories.map((category) => (
+          {categoryFilterOptions.map((category) => (
             <button
               key={category}
               onClick={() => setCategoryFilter(category || "all")}
@@ -191,7 +210,12 @@ const Menu: React.FC = () => {
                       </div>
                       {item.category && (
                         <Badge variant="neutral" className="text-xs">
-                          {item.category}
+                          {getCategoryName(item) || item.category}
+                        </Badge>
+                      )}
+                      {!item.category && item.category_id && (
+                        <Badge variant="neutral" className="text-xs">
+                          {getCategoryName(item)}
                         </Badge>
                       )}
                     </div>
@@ -278,6 +302,8 @@ const Menu: React.FC = () => {
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
         mode="add"
+        categories={categories}
+        onCategoriesChange={loadCategories}
       />
 
       <MenuItemModal
@@ -288,6 +314,8 @@ const Menu: React.FC = () => {
           setSelectedItem(null);
         }}
         mode="edit"
+        categories={categories}
+        onCategoriesChange={loadCategories}
       />
 
       {/* Delete Modal */}
@@ -309,6 +337,8 @@ interface MenuItemModalProps {
   item?: MenuItem | null;
   onClose: () => void;
   mode: "add" | "edit";
+  categories: MenuCategory[];
+  onCategoriesChange: (restaurantId: string) => Promise<void>;
 }
 
 const MenuItemModal: React.FC<MenuItemModalProps> = ({
@@ -316,13 +346,17 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
   item,
   onClose,
   mode,
+  categories,
+  onCategoriesChange,
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showNewCategory, setShowNewCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     description: "",
-    category: "",
+    category_id: "",
     base_price: "",
     image_url: "",
     is_available: true,
@@ -338,7 +372,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       setFormData({
         name: item.name,
         description: item.description || "",
-        category: item.category || "",
+        category_id: item.category_id || "",
         base_price: item.base_price.toString(),
         image_url: item.image_url || "",
         is_available: item.is_available,
@@ -349,7 +383,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       setFormData({
         name: "",
         description: "",
-        category: "",
+        category_id: "",
         base_price: "",
         image_url: "",
         is_available: true,
@@ -357,6 +391,8 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         addons: [],
       });
     }
+    setShowNewCategory(false);
+    setNewCategoryName("");
   }, [mode, item, isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -380,7 +416,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       restaurant_id: user.restaurant_id,
       name: formData.name,
       description: formData.description || undefined,
-      category: formData.category || undefined,
+      category_id: formData.category_id || undefined,
       base_price: parseFloat(formData.base_price),
       image_url: formData.image_url || undefined,
       is_available: formData.is_available,
@@ -473,14 +509,73 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         />
 
         <div className="grid sm:grid-cols-2 gap-4">
-          <Input
-            label="Category"
-            value={formData.category}
-            onChange={(e) =>
-              setFormData({ ...formData, category: e.target.value })
-            }
-            placeholder="e.g., Pizza, Burgers"
-          />
+          <div>
+            {!showNewCategory ? (
+              <div>
+                <label className="label" htmlFor="category_id">Category</label>
+                <select
+                  id="category_id"
+                  value={formData.category_id}
+                  onChange={(e) => {
+                    if (e.target.value === "__new__") {
+                      setShowNewCategory(true);
+                    } else {
+                      setFormData({ ...formData, category_id: e.target.value });
+                    }
+                  }}
+                  className="input"
+                >
+                  <option value="">No Category</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                  <option value="__new__">+ Add New Category</option>
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label className="label">New Category</label>
+                <div className="flex gap-2">
+                  <Input
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g., Pizza, Burgers"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={async () => {
+                      if (!newCategoryName.trim()) return;
+                      const user = JSON.parse(localStorage.getItem("user") || "{}");
+                      const created = await createMenuCategory(user.restaurant_id, newCategoryName);
+                      if (created) {
+                        await onCategoriesChange(user.restaurant_id);
+                        setFormData({ ...formData, category_id: created.id });
+                        setShowNewCategory(false);
+                        setNewCategoryName("");
+                      } else {
+                        setError("Failed to create category");
+                      }
+                    }}
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setShowNewCategory(false);
+                      setNewCategoryName("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
 
           <Input
             label="Base Price"
