@@ -227,14 +227,26 @@ const CustomerMenu: React.FC = () => {
                 className="w-12 h-12 rounded-lg object-cover"
               />
             )}
-            <div>
-              <h1 className="font-bold text-lg text-gray-800">
+            <div className="flex-1 min-w-0">
+              <h1 className="font-bold text-lg text-gray-800 truncate">
                 {restaurant.name}
               </h1>
               <p className="text-xs text-gray-500">
                 {restaurant.restaurant_type}
               </p>
             </div>
+            <button
+              onClick={() => setShowCart(true)}
+              className="relative p-2 rounded-full hover:bg-gray-100 transition-colors"
+              aria-label="View cart"
+            >
+              <ShoppingCart className="w-6 h-6 text-gray-700" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-accent text-white text-xs font-bold min-w-[20px] h-5 rounded-full flex items-center justify-center px-1">
+                  {cartCount}
+                </span>
+              )}
+            </button>
           </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -406,33 +418,7 @@ const CustomerMenu: React.FC = () => {
         }}
       />
 
-      {/* Bottom Cart Bar */}
-      {cartCount > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-accent text-white shadow-[0_-2px_20px_rgba(0,0,0,0.15)] z-40">
-          <button
-            onClick={() => setShowCart(true)}
-            className="max-w-screen-lg mx-auto w-full px-4 py-3.5 flex items-center justify-between"
-          >
-            <div className="flex items-center gap-3">
-              <div className="bg-white text-accent font-bold text-sm w-6 h-6 rounded flex items-center justify-center">
-                {cartCount}
-              </div>
-              <span className="font-bold text-base">
-                {formatCurrency(
-                  cart.reduce(
-                    (sum, item) => sum + item.itemTotal * item.quantity,
-                    0
-                  )
-                )}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 font-semibold text-sm">
-              <span>View Cart</span>
-              <span className="text-lg">›</span>
-            </div>
-          </button>
-        </div>
-      )}
+
     </div>
   );
 };
