@@ -10,6 +10,7 @@ import {
   MapPin,
   ChevronLeft,
   ChevronRight,
+  Search,
 } from "lucide-react";
 import {
   Card,
@@ -19,6 +20,7 @@ import {
   Textarea,
   Loading,
   Alert,
+  Input,
 } from "../../components/ui";
 import {
   subscribeToOrders,
@@ -45,6 +47,7 @@ const Orders: React.FC = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("pending");
+  const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const ORDERS_PER_PAGE = 10;
   const prevOrderCountRef = useRef(0);
@@ -75,7 +78,18 @@ const Orders: React.FC = () => {
   }, []);
 
   const filteredOrders = orders
-    .filter((order) => order.status === statusFilter)
+    .filter((order) => {
+      if (order.status !== statusFilter) return false;
+      if (!searchTerm) return true;
+      const term = searchTerm.toLowerCase();
+      return (
+        (order.order_number || "").toLowerCase().includes(term) ||
+        (order.customer_name || "").toLowerCase().includes(term) ||
+        (order.customer_phone || "").includes(term) ||
+        (order.delivery_address || "").toLowerCase().includes(term) ||
+        formatDateTime(order.created_at).toLowerCase().includes(term)
+      );
+    })
     .sort((a, b) => {
       // Oldest first (FIFO)
       return (
@@ -156,6 +170,19 @@ const Orders: React.FC = () => {
       <div className="flex items-center space-x-2 text-sm text-success">
         <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
         <span>Live order updates • Sound notifications enabled</span>
+      </div>
+
+      {/* Search */}
+      <div className="max-w-md">
+        <Input
+          placeholder="Search orders..."
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setCurrentPage(1);
+          }}
+          icon={<Search className="w-5 h-5" />}
+        />
       </div>
 
       {/* Status Filter */}
