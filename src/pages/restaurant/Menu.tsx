@@ -418,6 +418,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
   const [error, setError] = useState("");
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryNameZh, setNewCategoryNameZh] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -461,6 +462,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
     }
     setShowNewCategory(false);
     setNewCategoryName("");
+    setNewCategoryNameZh("");
   }, [mode, item, isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -642,41 +644,55 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
             ) : (
               <div>
                 <label className="label">New Category</label>
-                <div className="flex gap-2">
-                  <Input
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="e.g., Pizza, Burgers"
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={async () => {
-                      if (!newCategoryName.trim()) return;
-                      const user = JSON.parse(localStorage.getItem("user") || "{}");
-                      const created = await createMenuCategory(user.restaurant_id, newCategoryName);
-                      if (created) {
-                        await onCategoriesChange(user.restaurant_id);
-                        setFormData({ ...formData, category_id: created.id });
+                <div className="flex flex-col gap-2">
+                  <div className="flex gap-2">
+                    <Input
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="e.g., Pizza, Burgers"
+                    />
+                    <Input
+                      value={newCategoryNameZh}
+                      onChange={(e) => setNewCategoryNameZh(e.target.value)}
+                      placeholder="Chinese name (optional)"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={async () => {
+                        if (!newCategoryName.trim()) return;
+                        const user = JSON.parse(localStorage.getItem("user") || "{}");
+                        const translations = newCategoryNameZh.trim()
+                          ? { zh: { name: newCategoryNameZh.trim() } }
+                          : undefined;
+                        const created = await createMenuCategory(user.restaurant_id, newCategoryName, translations);
+                        if (created) {
+                          await onCategoriesChange(user.restaurant_id);
+                          setFormData({ ...formData, category_id: created.id });
+                          setShowNewCategory(false);
+                          setNewCategoryName("");
+                          setNewCategoryNameZh("");
+                        } else {
+                          setError("Failed to create category");
+                        }
+                      }}
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
                         setShowNewCategory(false);
                         setNewCategoryName("");
-                      } else {
-                        setError("Failed to create category");
-                      }
-                    }}
-                  >
-                    Save
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setShowNewCategory(false);
-                      setNewCategoryName("");
-                    }}
-                  >
-                    Cancel
-                  </Button>
+                        setNewCategoryNameZh("");
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}

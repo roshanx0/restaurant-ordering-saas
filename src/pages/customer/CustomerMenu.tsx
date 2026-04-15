@@ -97,6 +97,14 @@ const CustomerMenu: React.FC = () => {
     return item.category;
   };
 
+  const getTranslatedCategoryName = (categoryName: string): string => {
+    const cat = menuCategories.find((c) => c.name === categoryName);
+    if (cat?.translations?.[i18n.language]?.name) {
+      return cat.translations[i18n.language].name!;
+    }
+    return categoryName;
+  };
+
   const hasFeatured = menuItems.some((item) => item.is_featured && item.is_available);
 
   const categories = [
@@ -295,7 +303,7 @@ const CustomerMenu: React.FC = () => {
                     : "bg-gray-100 text-gray-600"
                     }`}
                 >
-                  {category === "all" ? t('menu.allCategories') : category === "popular" ? t('menu.popular') : category}
+                  {category === "all" ? t('menu.allCategories') : category === "popular" ? t('menu.popular') : getTranslatedCategoryName(category)}
                 </button>
               ))}
             </div>

@@ -175,11 +175,12 @@ export const getMenuCategories = async (
 // Create a new category
 export const createMenuCategory = async (
   restaurantId: string,
-  name: string
+  name: string,
+  translations?: Record<string, { name?: string }>
 ): Promise<MenuCategory | null> => {
   const { data, error } = await supabase
     .from("menu_categories")
-    .insert([{ restaurant_id: restaurantId, name: name.trim() }])
+    .insert([{ restaurant_id: restaurantId, name: name.trim(), translations: translations || {} }])
     .select()
     .single();
 

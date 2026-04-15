@@ -73,6 +73,7 @@ export interface MenuCategory {
   description?: string;
   display_order: number;
   is_active: boolean;
+  translations?: Record<string, { name?: string }>;
   created_at: string;
 }
 
