@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   ShoppingCart,
   Plus,
@@ -8,6 +9,7 @@ import {
   Search,
   CheckCircle,
   Package,
+  Globe,
 } from "lucide-react";
 import {
   Card,
@@ -23,7 +25,7 @@ import {
   getMenuCategories,
 } from "../../services/restaurantService";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
-import { formatCurrency, isValidPhone } from "../../utils/helpers";
+import { formatCurrency, isValidPhone, getTranslatedField } from "../../utils/helpers";
 import { supabase } from "../../config/supabase";
 
 interface CartItem extends MenuItem {
@@ -35,6 +37,7 @@ interface CartItem extends MenuItem {
 
 const CustomerMenu: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const { t, i18n } = useTranslation();
   const [restaurant, setRestaurant] = useState<any>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [menuCategories, setMenuCategories] = useState<MenuCategory[]>([]);
@@ -100,9 +103,12 @@ const CustomerMenu: React.FC = () => {
   ];
 
   const filteredItems = menuItems.filter((item) => {
-    const matchesSearch = item.name
+    const translatedName = getTranslatedField(item, 'name', i18n.language) || '';
+    const matchesSearch = translatedName
       .toLowerCase()
-      .includes(searchTerm.toLowerCase());
+      .includes(searchTerm.toLowerCase()) || item.name
+        .toLowerCase()
+        .includes(searchTerm.toLowerCase());
     const itemCategoryName = getCategoryName(item);
     const matchesCategory =
       categoryFilter === "all" || itemCategoryName === categoryFilter;
@@ -174,7 +180,7 @@ const CustomerMenu: React.FC = () => {
   };
 
   if (loading) {
-    return <Loading text="Loading menu..." />;
+    return <Loading text={t('menu.loadingMenu')} />;
   }
 
   if (!restaurant) {
@@ -183,11 +189,10 @@ const CustomerMenu: React.FC = () => {
         <Card className="text-center p-8">
           <Package className="w-16 h-16 text-text-secondary mx-auto mb-4 opacity-50" />
           <h2 className="text-2xl font-bold text-text mb-2">
-            Restaurant Not Found
+            {t('menu.restaurantNotFound')}
           </h2>
           <p className="text-text-secondary">
-            The restaurant you're looking for doesn't exist or is currently
-            inactive.
+            {t('menu.restaurantNotFoundDesc')}
           </p>
         </Card>
       </div>
@@ -238,7 +243,7 @@ const CustomerMenu: React.FC = () => {
             <button
               onClick={() => setShowCart(true)}
               className="relative p-2 rounded-full hover:bg-gray-100 transition-colors"
-              aria-label="View cart"
+              aria-label={t('cart.title')}
             >
               <ShoppingCart className="w-6 h-6 text-gray-700" />
               {cartCount > 0 && (
@@ -247,12 +252,24 @@ const CustomerMenu: React.FC = () => {
                 </span>
               )}
             </button>
+            <button
+              onClick={() => {
+                const newLang = i18n.language === 'en' ? 'zh' : 'en';
+                i18n.changeLanguage(newLang);
+                localStorage.setItem('language', newLang);
+              }}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-full hover:bg-gray-100 transition-colors text-gray-600 text-xs font-medium"
+              aria-label="Switch language"
+            >
+              <Globe className="w-4 h-4" />
+              {i18n.language === 'en' ? '中文' : 'EN'}
+            </button>
           </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               type="text"
-              placeholder="Search for dishes"
+              placeholder={t('menu.searchPlaceholder')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent/20"
@@ -273,7 +290,7 @@ const CustomerMenu: React.FC = () => {
                     : "bg-gray-100 text-gray-600"
                     }`}
                 >
-                  {category === "all" ? "All" : category}
+                  {category === "all" ? t('menu.allCategories') : category}
                 </button>
               ))}
             </div>
@@ -285,7 +302,7 @@ const CustomerMenu: React.FC = () => {
       <div className="max-w-screen-lg mx-auto px-4 py-4">
         {filteredItems.length === 0 ? (
           <div className="text-center py-20">
-            <p className="text-gray-400 text-sm">No items found</p>
+            <p className="text-gray-400 text-sm">{t('menu.noItems')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -304,7 +321,7 @@ const CustomerMenu: React.FC = () => {
                     {item.image_url ? (
                       <img
                         src={item.image_url}
-                        alt={item.name}
+                        alt={getTranslatedField(item, 'name', i18n.language)}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -315,7 +332,7 @@ const CustomerMenu: React.FC = () => {
                     {!item.is_available && (
                       <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                         <span className="bg-black/80 text-white text-xs px-2 py-1 rounded">
-                          Not Available
+                          {t('menu.notAvailable')}
                         </span>
                       </div>
                     )}
@@ -323,7 +340,7 @@ const CustomerMenu: React.FC = () => {
 
                   <div className="p-3">
                     <h3 className="font-semibold text-sm text-gray-800 mb-1 line-clamp-2 h-10">
-                      {item.name}
+                      {getTranslatedField(item, 'name', i18n.language)}
                     </h3>
 
                     <div className="flex items-end justify-between mt-2">
@@ -348,7 +365,7 @@ const CustomerMenu: React.FC = () => {
                               }
                               className="px-5 py-1.5 border-2 border-accent text-accent font-bold text-xs rounded-md hover:shadow-md transition-shadow"
                             >
-                              ADD
+                              {t('menu.add')}
                             </button>
                           ) : (
                             <div className="flex items-center bg-accent text-white rounded-md">
@@ -441,18 +458,19 @@ const CartModal: React.FC<CartModalProps> = ({
   onRemove,
   onCheckout,
 }) => {
+  const { t, i18n } = useTranslation();
   const total = cart.reduce(
     (sum, item) => sum + item.itemTotal * item.quantity,
     0
   );
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Your Cart" size="lg">
+    <Modal isOpen={isOpen} onClose={onClose} title={t('cart.title')} size="lg">
       <div className="space-y-6">
         {cart.length === 0 ? (
           <div className="text-center py-8">
             <ShoppingCart className="w-16 h-16 text-text-secondary mx-auto mb-4 opacity-50" />
-            <p className="text-text-secondary">Your cart is empty</p>
+            <p className="text-text-secondary">{t('cart.empty')}</p>
           </div>
         ) : (
           <>
@@ -463,15 +481,15 @@ const CartModal: React.FC<CartModalProps> = ({
                   className="flex items-start space-x-4 p-4 bg-bg-subtle rounded-lg"
                 >
                   <div className="flex-1">
-                    <h4 className="font-semibold text-text">{item.name}</h4>
+                    <h4 className="font-semibold text-text">{getTranslatedField(item, 'name', i18n.language)}</h4>
                     {item.selectedSize && (
                       <p className="text-sm text-text-secondary">
-                        Size: {item.selectedSize.name}
+                        {t('cart.size')}: {item.selectedSize.name}
                       </p>
                     )}
                     {item.selectedAddons.length > 0 && (
                       <p className="text-sm text-text-secondary">
-                        Add-ons:{" "}
+                        {t('cart.addons')}:{" "}
                         {item.selectedAddons.map((a) => a.name).join(", ")}
                       </p>
                     )}
@@ -508,11 +526,11 @@ const CartModal: React.FC<CartModalProps> = ({
 
             <div className="border-t border-border pt-4">
               <div className="flex justify-between text-xl font-bold text-text mb-4">
-                <span>Total</span>
+                <span>{t('cart.total')}</span>
                 <span>{formatCurrency(total)}</span>
               </div>
               <Button onClick={onCheckout} fullWidth size="lg">
-                Proceed to Checkout
+                {t('cart.proceedToCheckout')}
               </Button>
             </div>
           </>
@@ -536,6 +554,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   onClose,
   onAdd,
 }) => {
+  const { t, i18n } = useTranslation();
   const [selectedSize, setSelectedSize] = useState<any>(null);
   const [selectedAddons, setSelectedAddons] = useState<any[]>([]);
 
@@ -565,24 +584,24 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={item.name} size="md">
+    <Modal isOpen={isOpen} onClose={onClose} title={getTranslatedField(item, 'name', i18n.language)} size="md">
       <div className="space-y-6">
         {item.image_url && (
           <img
             src={item.image_url}
-            alt={item.name}
+            alt={getTranslatedField(item, 'name', i18n.language)}
             className="w-full h-48 object-cover rounded-lg"
           />
         )}
 
         {item.description && (
-          <p className="text-text-secondary">{item.description}</p>
+          <p className="text-text-secondary">{getTranslatedField(item, 'description', i18n.language)}</p>
         )}
 
         {/* Sizes */}
         {item.sizes && item.sizes.length > 0 && (
           <div>
-            <h4 className="font-semibold text-text mb-3">Select Size</h4>
+            <h4 className="font-semibold text-text mb-3">{t('customization.selectSize')}</h4>
             <div className="space-y-2">
               {item.sizes.map((size) => (
                 <button
@@ -606,7 +625,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
         {/* Addons */}
         {item.addons && item.addons.length > 0 && (
           <div>
-            <h4 className="font-semibold text-text mb-3">Add-ons (Optional)</h4>
+            <h4 className="font-semibold text-text mb-3">{t('customization.addonsOptional')}</h4>
             <div className="space-y-2">
               {item.addons.map((addon) => (
                 <button
@@ -629,7 +648,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
 
         <div className="border-t border-border pt-4">
           <div className="flex justify-between text-xl font-bold text-text mb-4">
-            <span>Total</span>
+            <span>{t('customization.total')}</span>
             <span>{formatCurrency(calculateTotal())}</span>
           </div>
           <Button
@@ -637,7 +656,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             fullWidth
             size="lg"
           >
-            Add to Cart
+            {t('customization.addToCart')}
           </Button>
         </div>
       </div>
@@ -663,6 +682,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { t, i18n } = useTranslation();
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [orderType, setOrderType] = useState<"table" | "takeaway" | "pickup" | "delivery">("table");
@@ -697,27 +717,27 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setError("");
 
     if (!customerName.trim()) {
-      setError("Please enter your name");
+      setError(t('validation.enterName'));
       return;
     }
 
     if (!isValidPhone(customerPhone)) {
-      setError("Please enter a valid 10-digit phone number");
+      setError(t('validation.validPhone'));
       return;
     }
 
     if (orderType === "table" && !tableNumber.trim()) {
-      setError("Please enter table number");
+      setError(t('validation.enterTable'));
       return;
     }
 
     if (orderType === "delivery" && !deliveryAddress.trim()) {
-      setError("Please enter delivery address");
+      setError(t('validation.enterAddress'));
       return;
     }
 
     if (orderType === "delivery" && minDeliveryOrder > 0 && subtotal < minDeliveryOrder) {
-      setError(`Minimum order for delivery is ${formatCurrency(minDeliveryOrder)}`);
+      setError(t('validation.minDelivery', { amount: formatCurrency(minDeliveryOrder) }));
       return;
     }
 
@@ -765,7 +785,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         resetForm();
       }, 2000);
     } else {
-      setError(orderError?.message || "Failed to place order");
+      setError(orderError?.message || t('validation.orderFailed'));
     }
   };
 
@@ -783,18 +803,17 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   if (success) {
     return (
-      <Modal isOpen={isOpen} onClose={onClose} title="Order Placed!" size="md">
+      <Modal isOpen={isOpen} onClose={onClose} title={t('orderSuccess.title')} size="md">
         <div className="text-center py-8">
           <CheckCircle className="w-16 h-16 text-success mx-auto mb-4" />
           <h3 className="text-2xl font-bold text-text mb-2">
-            Order Successful!
+            {t('orderSuccess.heading')}
           </h3>
           <p className="text-text-secondary mb-6">
-            Your order has been placed successfully. The restaurant will prepare
-            it shortly.
+            {t('orderSuccess.message')}
           </p>
           <Button onClick={onClose} fullWidth>
-            Close
+            {t('orderSuccess.close')}
           </Button>
         </div>
       </Modal>
@@ -802,13 +821,13 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Checkout" size="lg">
+    <Modal isOpen={isOpen} onClose={onClose} title={t('checkout.title')} size="lg">
       <form onSubmit={handleSubmit} className="space-y-6">
         {error && <Alert type="error" message={error} />}
 
         {/* Order Type */}
         <div>
-          <label className="label mb-3">Order Type</label>
+          <label className="label mb-3">{t('checkout.orderType')}</label>
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -818,7 +837,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 : "border-border hover:border-accent/50"
                 }`}
             >
-              🍽️ Dine In
+              🍽️ {t('checkout.dineIn').replace('🍽️ ', '')}
             </button>
             <button
               type="button"
@@ -828,7 +847,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 : "border-border hover:border-accent/50"
                 }`}
             >
-              🥡 Takeaway
+              🥡 {t('checkout.takeaway').replace('🥡 ', '')}
             </button>
             <button
               type="button"
@@ -838,7 +857,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 : "border-border hover:border-accent/50"
                 }`}
             >
-              🏪 Pickup
+              🏪 {t('checkout.pickup').replace('🏪 ', '')}
             </button>
             {deliveryEnabled && (
               <button
@@ -849,7 +868,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   : "border-border hover:border-accent/50"
                   }`}
               >
-                🚗 Delivery
+                🚗 {t('checkout.delivery').replace('🚗 ', '')}
               </button>
             )}
           </div>
@@ -858,10 +877,10 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         {/* Table Number (only for dine-in) */}
         {orderType === "table" && (
           <Input
-            label="Table Number"
+            label={t('checkout.tableNumber')}
             value={tableNumber}
             onChange={(e) => setTableNumber(e.target.value)}
-            placeholder="Enter your table number"
+            placeholder={t('checkout.tableNumberPlaceholder')}
             required
           />
         )}
@@ -869,14 +888,14 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         {/* Estimated Pickup Time (only for pickup) */}
         {orderType === "pickup" && (
           <div>
-            <label className="label mb-2">Preferred Pickup Time (Optional)</label>
+            <label className="label mb-2">{t('checkout.pickupTime')}</label>
             <input
               type="time"
               value={estimatedPickupTime}
               onChange={(e) => setEstimatedPickupTime(e.target.value)}
               className="input-field"
             />
-            <p className="text-sm text-text-secondary mt-1">Leave empty for ASAP</p>
+            <p className="text-sm text-text-secondary mt-1">{t('checkout.pickupTimeHint')}</p>
           </div>
         )}
 
@@ -886,7 +905,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
             {/* Distance Zone Selector */}
             {deliveryTiers.length > 0 && (
               <div>
-                <label className="label mb-2">How far are you?</label>
+                <label className="label mb-2">{t('checkout.howFar')}</label>
                 <div className="space-y-2">
                   {deliveryTiers.map((tier, index) => (
                     <button
@@ -903,7 +922,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       </span>
                       <span className={`font-semibold ${selectedTierIndex === index ? "text-accent" : "text-text-secondary"}`}>
                         {freeDeliveryAbove > 0 && subtotal >= freeDeliveryAbove
-                          ? "Free!"
+                          ? t('checkout.free')
                           : formatCurrency(tier.fee)}
                       </span>
                     </button>
@@ -913,27 +932,27 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
             )}
 
             <Input
-              label="Delivery Address"
+              label={t('checkout.deliveryAddress')}
               value={deliveryAddress}
               onChange={(e) => setDeliveryAddress(e.target.value)}
-              placeholder="Enter full delivery address"
+              placeholder={t('checkout.deliveryAddressPlaceholder')}
               required
             />
 
             <div className="text-sm space-y-1">
               {freeDeliveryAbove > 0 && deliveryFee > 0 && (
                 <p className="text-text-secondary">
-                  Free delivery on orders above {formatCurrency(freeDeliveryAbove)}
-                  {` (need ${formatCurrency(freeDeliveryAbove - subtotal)} more)`}
+                  {t('checkout.freeDeliveryAbove', { amount: formatCurrency(freeDeliveryAbove) })}
+                  {' '}{t('checkout.needMore', { amount: formatCurrency(freeDeliveryAbove - subtotal) })}
                 </p>
               )}
               {freeDeliveryAbove > 0 && deliveryFee === 0 && orderType === "delivery" && (
-                <p className="text-success font-medium">✓ Free delivery!</p>
+                <p className="text-success font-medium">{t('checkout.freeDelivery')}</p>
               )}
               {minDeliveryOrder > 0 && subtotal < minDeliveryOrder && (
                 <p className="text-error">
-                  Minimum order for delivery: {formatCurrency(minDeliveryOrder)}
-                  {` (need ${formatCurrency(minDeliveryOrder - subtotal)} more)`}
+                  {t('checkout.minDeliveryOrder', { amount: formatCurrency(minDeliveryOrder) })}
+                  {' '}{t('checkout.needMore', { amount: formatCurrency(minDeliveryOrder - subtotal) })}
                 </p>
               )}
             </div>
@@ -942,30 +961,30 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
         {/* Customer Details */}
         <Input
-          label="Your Name"
+          label={t('checkout.yourName')}
           value={customerName}
           onChange={(e) => setCustomerName(e.target.value)}
-          placeholder="Enter your name"
+          placeholder={t('checkout.yourNamePlaceholder')}
           required
         />
 
         <Input
-          label="Phone Number"
+          label={t('checkout.phoneNumber')}
           type="tel"
           value={customerPhone}
           onChange={(e) => setCustomerPhone(e.target.value)}
-          placeholder="10-digit mobile number"
+          placeholder={t('checkout.phonePlaceholder')}
           required
-          helperText="We'll use this to contact you about your order"
+          helperText={t('checkout.phoneHelper')}
         />
 
         {/* Special Instructions */}
         <div>
-          <label className="label mb-2">Special Instructions (Optional)</label>
+          <label className="label mb-2">{t('checkout.specialInstructions')}</label>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Any special requests for your order..."
+            placeholder={t('checkout.specialInstructionsPlaceholder')}
             rows={3}
             className="input-field"
           />
@@ -973,11 +992,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
         {/* Order Summary */}
         <div className="bg-bg-subtle rounded-lg p-4 space-y-2">
-          <h4 className="font-semibold text-text mb-3">Order Summary</h4>
+          <h4 className="font-semibold text-text mb-3">{t('checkout.orderSummary')}</h4>
           {cart.map((item, index) => (
             <div key={index} className="flex justify-between text-sm">
               <span className="text-text-secondary">
-                {item.quantity}x {item.name}
+                {item.quantity}x {getTranslatedField(item, 'name', i18n.language)}
                 {item.selectedSize && ` (${item.selectedSize.name})`}
               </span>
               <span className="text-text">
@@ -987,21 +1006,21 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
           ))}
           <div className="border-t border-border pt-2 mt-2 space-y-1">
             <div className="flex justify-between text-text-secondary">
-              <span>Subtotal</span>
+              <span>{t('checkout.subtotal')}</span>
               <span>{formatCurrency(subtotal)}</span>
             </div>
             <div className="flex justify-between text-text-secondary">
-              <span>Tax (5%)</span>
+              <span>{t('checkout.tax')}</span>
               <span>{formatCurrency(tax)}</span>
             </div>
             {deliveryFee > 0 && (
               <div className="flex justify-between text-text-secondary">
-                <span>Delivery Fee</span>
+                <span>{t('checkout.deliveryFee')}</span>
                 <span>{formatCurrency(deliveryFee)}</span>
               </div>
             )}
             <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">
-              <span>Total</span>
+              <span>{t('checkout.total')}</span>
               <span>{formatCurrency(total)}</span>
             </div>
           </div>
@@ -1010,10 +1029,10 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         {/* Actions */}
         <div className="flex gap-3">
           <Button type="button" variant="outline" onClick={onClose} fullWidth>
-            Cancel
+            {t('checkout.cancel')}
           </Button>
           <Button type="submit" loading={loading} fullWidth>
-            Place Order
+            {t('checkout.placeOrder')}
           </Button>
         </div>
       </form>

@@ -88,6 +88,7 @@ export interface MenuItem {
   is_available: boolean;
   sizes?: { name: string; price: number }[];
   addons?: { name: string; price: number }[];
+  translations?: Record<string, { name?: string; description?: string }>;
   created_at: string;
 }
 

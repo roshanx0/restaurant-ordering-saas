@@ -1,4 +1,18 @@
 import { APP_CONFIG } from "../config/config";
+import type { MenuItem } from "../config/supabase";
+
+/**
+ * Get translated field from a menu item, falling back to the default value
+ */
+export const getTranslatedField = (
+  item: MenuItem,
+  field: "name" | "description",
+  language: string
+): string | undefined => {
+  if (language === "en") return item[field];
+  const translated = item.translations?.[language]?.[field];
+  return translated || item[field];
+};
 
 /**
  * Format currency value

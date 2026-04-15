@@ -162,8 +162,8 @@ const Menu: React.FC = () => {
                 setCurrentPage(1);
               }}
               className={`px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${categoryFilter === category
-                  ? "bg-accent text-white"
-                  : "bg-white border border-border text-text-secondary hover:bg-bg-subtle"
+                ? "bg-accent text-white"
+                : "bg-white border border-border text-text-secondary hover:bg-bg-subtle"
                 }`}
             >
               {category === "all" ? "All Items" : category}
@@ -343,8 +343,8 @@ const Menu: React.FC = () => {
                     key={p}
                     onClick={() => setCurrentPage(p)}
                     className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${safePage === p
-                        ? "bg-accent text-white"
-                        : "border border-border hover:bg-bg-subtle text-text-secondary"
+                      ? "bg-accent text-white"
+                      : "border border-border hover:bg-bg-subtle text-text-secondary"
                       }`}
                   >
                     {p}
@@ -427,6 +427,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
     is_available: true,
     sizes: [] as { name: string; price: number }[],
     addons: [] as { name: string; price: number }[],
+    translations: {} as Record<string, { name?: string; description?: string }>,
   });
 
   const [newSize, setNewSize] = useState({ name: "", price: "" });
@@ -443,6 +444,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         is_available: item.is_available,
         sizes: item.sizes || [],
         addons: item.addons || [],
+        translations: item.translations || {},
       });
     } else {
       setFormData({
@@ -454,6 +456,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         is_available: true,
         sizes: [],
         addons: [],
+        translations: {},
       });
     }
     setShowNewCategory(false);
@@ -487,6 +490,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       is_available: formData.is_available,
       sizes: formData.sizes.length > 0 ? formData.sizes : undefined,
       addons: formData.addons.length > 0 ? formData.addons : undefined,
+      translations: Object.keys(formData.translations).length > 0 ? formData.translations : undefined,
     };
 
     let success = false;
@@ -572,6 +576,42 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
           placeholder="Describe your item..."
           rows={2}
         />
+
+        {/* Chinese Translation */}
+        <div className="border border-border rounded-lg p-4 space-y-3">
+          <label className="label text-sm flex items-center gap-2">
+            🇨🇳 Chinese Translation (Optional)
+          </label>
+          <Input
+            label="Item Name in Chinese"
+            value={formData.translations.zh?.name || ""}
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                translations: {
+                  ...formData.translations,
+                  zh: { ...formData.translations.zh, name: e.target.value },
+                },
+              })
+            }
+            placeholder="e.g., 玛格丽特披萨"
+          />
+          <Textarea
+            label="Description in Chinese"
+            value={formData.translations.zh?.description || ""}
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                translations: {
+                  ...formData.translations,
+                  zh: { ...formData.translations.zh, description: e.target.value },
+                },
+              })
+            }
+            placeholder="中文描述..."
+            rows={2}
+          />
+        </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div>

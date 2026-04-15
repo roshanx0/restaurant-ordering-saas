@@ -1,0 +1,78 @@
+{
+    "menu": {
+        "loadingMenu": "Loading menu...",
+        "restaurantNotFound": "Restaurant Not Found",
+        "restaurantNotFoundDesc": "The restaurant you're looking for doesn't exist or is currently inactive.",
+        "searchPlaceholder": "Search for dishes",
+        "allCategories": "All",
+        "noItems": "No items found",
+        "notAvailable": "Not Available",
+        "add": "ADD"
+    },
+    "cart": {
+        "title": "Your Cart",
+        "empty": "Your cart is empty",
+        "size": "Size",
+        "addons": "Add-ons",
+        "total": "Total",
+        "proceedToCheckout": "Proceed to Checkout"
+    },
+    "customization": {
+        "selectSize": "Select Size",
+        "addonsOptional": "Add-ons (Optional)",
+        "total": "Total",
+        "addToCart": "Add to Cart"
+    },
+    "checkout": {
+        "title": "Checkout",
+        "orderType": "Order Type",
+        "dineIn": "🍽️ Dine In",
+        "takeaway": "🥡 Takeaway",
+        "pickup": "🏪 Pickup",
+        "delivery": "🚗 Delivery",
+        "tableNumber": "Table Number",
+        "tableNumberPlaceholder": "Enter your table number",
+        "pickupTime": "Preferred Pickup Time (Optional)",
+        "pickupTimeHint": "Leave empty for ASAP",
+        "howFar": "How far are you?",
+        "free": "Free!",
+        "deliveryAddress": "Delivery Address",
+        "deliveryAddressPlaceholder": "Enter full delivery address",
+        "freeDeliveryAbove": "Free delivery on orders above {{amount}}",
+        "needMore": "(need {{amount}} more)",
+        "freeDelivery": "✓ Free delivery!",
+        "minDeliveryOrder": "Minimum order for delivery: {{amount}}",
+        "yourName": "Your Name",
+        "yourNamePlaceholder": "Enter your name",
+        "phoneNumber": "Phone Number",
+        "phonePlaceholder": "10-digit mobile number",
+        "phoneHelper": "We'll use this to contact you about your order",
+        "specialInstructions": "Special Instructions (Optional)",
+        "specialInstructionsPlaceholder": "Any special requests for your order...",
+        "orderSummary": "Order Summary",
+        "subtotal": "Subtotal",
+        "tax": "Tax (5%)",
+        "deliveryFee": "Delivery Fee",
+        "total": "Total",
+        "cancel": "Cancel",
+        "placeOrder": "Place Order"
+    },
+    "orderSuccess": {
+        "title": "Order Placed!",
+        "heading": "Order Successful!",
+        "message": "Your order has been placed successfully. The restaurant will prepare it shortly.",
+        "close": "Close"
+    },
+    "validation": {
+        "enterName": "Please enter your name",
+        "validPhone": "Please enter a valid 10-digit phone number",
+        "enterTable": "Please enter table number",
+        "enterAddress": "Please enter delivery address",
+        "minDelivery": "Minimum order for delivery is {{amount}}",
+        "orderFailed": "Failed to place order"
+    },
+    "language": {
+        "en": "EN",
+        "zh": "中文"
+    }
+}

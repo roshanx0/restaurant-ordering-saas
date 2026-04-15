@@ -1,0 +1,78 @@
+{
+    "menu": {
+        "loadingMenu": "菜单加载中...",
+        "restaurantNotFound": "未找到餐厅",
+        "restaurantNotFoundDesc": "您查找的餐厅不存在或暂未营业。",
+        "searchPlaceholder": "搜索菜品",
+        "allCategories": "全部",
+        "noItems": "未找到菜品",
+        "notAvailable": "暂不供应",
+        "add": "加入"
+    },
+    "cart": {
+        "title": "购物车",
+        "empty": "购物车为空",
+        "size": "规格",
+        "addons": "加料",
+        "total": "合计",
+        "proceedToCheckout": "去结算"
+    },
+    "customization": {
+        "selectSize": "选择规格",
+        "addonsOptional": "加料（可选）",
+        "total": "合计",
+        "addToCart": "加入购物车"
+    },
+    "checkout": {
+        "title": "结算",
+        "orderType": "订单类型",
+        "dineIn": "🍽️ 堂食",
+        "takeaway": "🥡 外带",
+        "pickup": "🏪 自取",
+        "delivery": "🚗 外送",
+        "tableNumber": "桌号",
+        "tableNumberPlaceholder": "请输入桌号",
+        "pickupTime": "预计取餐时间（可选）",
+        "pickupTimeHint": "留空表示尽快",
+        "howFar": "您的距离？",
+        "free": "免费！",
+        "deliveryAddress": "配送地址",
+        "deliveryAddressPlaceholder": "请输入完整配送地址",
+        "freeDeliveryAbove": "订单满 {{amount}} 免配送费",
+        "needMore": "（还差 {{amount}}）",
+        "freeDelivery": "✓ 免配送费！",
+        "minDeliveryOrder": "外送最低订单金额：{{amount}}",
+        "yourName": "您的姓名",
+        "yourNamePlaceholder": "请输入姓名",
+        "phoneNumber": "手机号码",
+        "phonePlaceholder": "10位手机号码",
+        "phoneHelper": "我们将通过此号码联系您",
+        "specialInstructions": "特殊要求（可选）",
+        "specialInstructionsPlaceholder": "如有特殊要求请在此说明...",
+        "orderSummary": "订单详情",
+        "subtotal": "小计",
+        "tax": "税费 (5%)",
+        "deliveryFee": "配送费",
+        "total": "合计",
+        "cancel": "取消",
+        "placeOrder": "提交订单"
+    },
+    "orderSuccess": {
+        "title": "下单成功！",
+        "heading": "订单已提交！",
+        "message": "您的订单已成功提交，餐厅将尽快为您准备。",
+        "close": "关闭"
+    },
+    "validation": {
+        "enterName": "请输入姓名",
+        "validPhone": "请输入有效的10位手机号码",
+        "enterTable": "请输入桌号",
+        "enterAddress": "请输入配送地址",
+        "minDelivery": "外送最低订单金额为 {{amount}}",
+        "orderFailed": "下单失败，请重试"
+    },
+    "language": {
+        "en": "EN",
+        "zh": "中文"
+    }
+}
