@@ -8,6 +8,8 @@ import {
   User,
   MessageSquare,
   MapPin,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   Card,
@@ -43,6 +45,8 @@ const Orders: React.FC = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("pending");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ORDERS_PER_PAGE = 10;
   const prevOrderCountRef = useRef(0);
 
   useEffect(() => {
@@ -78,6 +82,13 @@ const Orders: React.FC = () => {
         new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       );
     });
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedOrders = filteredOrders.slice(
+    (safePage - 1) * ORDERS_PER_PAGE,
+    safePage * ORDERS_PER_PAGE
+  );
 
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
     const success = await updateOrderStatus(orderId, newStatus);
@@ -152,12 +163,14 @@ const Orders: React.FC = () => {
         {["pending", "accepted", "completed", "cancelled"].map((status) => (
           <button
             key={status}
-            onClick={() => setStatusFilter(status)}
-            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-              statusFilter === status
+            onClick={() => {
+              setStatusFilter(status);
+              setCurrentPage(1);
+            }}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${statusFilter === status
                 ? "bg-accent text-white"
                 : "bg-bg-subtle text-text-secondary hover:bg-border"
-            }`}
+              }`}
           >
             {status.charAt(0).toUpperCase() + status.slice(1)}
             {status === "pending" && ` (${pendingCount})`}
@@ -178,12 +191,11 @@ const Orders: React.FC = () => {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {filteredOrders.map((order) => (
+          {paginatedOrders.map((order) => (
             <Card
               key={order.id}
-              className={`hover:shadow-lg transition-shadow ${
-                order.status === "pending" ? "border-l-4 border-l-warning" : ""
-              }`}
+              className={`hover:shadow-lg transition-shadow ${order.status === "pending" ? "border-l-4 border-l-warning" : ""
+                }`}
             >
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 {/* Order Info */}
@@ -334,6 +346,54 @@ const Orders: React.FC = () => {
         </div>
       )}
 
+      {/* Pagination */}
+      {filteredOrders.length > ORDERS_PER_PAGE && (
+        <div className="flex items-center justify-center gap-4 bg-white rounded-lg border border-border px-4 py-3">
+          <p className="text-sm text-text-secondary">
+            {(safePage - 1) * ORDERS_PER_PAGE + 1}–{Math.min(safePage * ORDERS_PER_PAGE, filteredOrders.length)} of {filteredOrders.length}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={safePage <= 1}
+              className="p-2 rounded-lg border border-border hover:bg-bg-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+              .reduce<(number | string)[]>((acc, p, idx, arr) => {
+                if (idx > 0 && p - arr[idx - 1] > 1) acc.push(`dots-${p}`);
+                acc.push(p);
+                return acc;
+              }, [])
+              .map((p) =>
+                typeof p === "string" ? (
+                  <span key={p} className="px-1 text-text-secondary">…</span>
+                ) : (
+                  <button
+                    key={p}
+                    onClick={() => setCurrentPage(p)}
+                    className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${safePage === p
+                        ? "bg-accent text-white"
+                        : "border border-border hover:bg-bg-subtle text-text-secondary"
+                      }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage >= totalPages}
+              className="p-2 rounded-lg border border-border hover:bg-bg-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Order Details Modal */}
       <OrderDetailsModal
         isOpen={showDetailsModal}
@@ -388,8 +448,8 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
               order.status === "completed"
                 ? "success"
                 : order.status === "pending"
-                ? "warning"
-                : "neutral"
+                  ? "warning"
+                  : "neutral"
             }
           >
             {order.status}

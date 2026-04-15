@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Plus, Edit, Trash2, Eye, EyeOff, Search, Package } from "lucide-react";
+import { Plus, Edit, Trash2, Eye, EyeOff, Search, Package, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Card,
   Button,
@@ -33,6 +33,8 @@ const Menu: React.FC = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   const loadCategories = async (restaurantId: string) => {
     const cats = await getMenuCategories(restaurantId);
@@ -79,6 +81,13 @@ const Menu: React.FC = () => {
       categoryFilter === "all" || itemCategoryName === categoryFilter;
     return matchesSearch && matchesCategory;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = filteredItems.slice(
+    (safePage - 1) * ITEMS_PER_PAGE,
+    safePage * ITEMS_PER_PAGE
+  );
 
   const handleToggleAvailability = async (item: MenuItem) => {
     setActionError("");
@@ -137,7 +146,10 @@ const Menu: React.FC = () => {
           <Input
             placeholder="Search by name, category, or description..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
             icon={<Search className="w-5 h-5" />}
           />
         </div>
@@ -145,7 +157,10 @@ const Menu: React.FC = () => {
           {categoryFilterOptions.map((category) => (
             <button
               key={category}
-              onClick={() => setCategoryFilter(category || "all")}
+              onClick={() => {
+                setCategoryFilter(category || "all");
+                setCurrentPage(1);
+              }}
               className={`px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
                 categoryFilter === category
                   ? "bg-accent text-white"
@@ -179,7 +194,7 @@ const Menu: React.FC = () => {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {filteredItems.map((item) => (
+          {paginatedItems.map((item) => (
             <Card
               key={item.id}
               className={`hover:shadow-lg transition-shadow ${
@@ -296,6 +311,55 @@ const Menu: React.FC = () => {
               </div>
             </Card>
           ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {filteredItems.length > ITEMS_PER_PAGE && (
+        <div className="flex items-center justify-center gap-4 bg-white rounded-lg border border-border px-4 py-3">
+          <p className="text-sm text-text-secondary">
+            {(safePage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(safePage * ITEMS_PER_PAGE, filteredItems.length)} of {filteredItems.length}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={safePage <= 1}
+              className="p-2 rounded-lg border border-border hover:bg-bg-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+              .reduce<(number | string)[]>((acc, p, idx, arr) => {
+                if (idx > 0 && p - arr[idx - 1] > 1) acc.push(`dots-${p}`);
+                acc.push(p);
+                return acc;
+              }, [])
+              .map((p) =>
+                typeof p === "string" ? (
+                  <span key={p} className="px-1 text-text-secondary">…</span>
+                ) : (
+                  <button
+                    key={p}
+                    onClick={() => setCurrentPage(p)}
+                    className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
+                      safePage === p
+                        ? "bg-accent text-white"
+                        : "border border-border hover:bg-bg-subtle text-text-secondary"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage >= totalPages}
+              className="p-2 rounded-lg border border-border hover:bg-bg-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
 
