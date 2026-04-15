@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Trash2 } from "lucide-react";
+import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Trash2, Store, Save } from "lucide-react";
 import { Card, Button, Loading, Alert } from "../../components/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "../../config/supabase";
@@ -167,6 +167,9 @@ const RestaurantSettings: React.FC = () => {
         </div>
       </Card>
 
+      {/* Restaurant Profile Settings */}
+      <ProfileSettings restaurant={restaurant} onUpdate={setRestaurant} />
+
       {/* Delivery Settings */}
       <DeliverySettings restaurant={restaurant} onUpdate={setRestaurant} />
 
@@ -176,8 +179,6 @@ const RestaurantSettings: React.FC = () => {
           Additional Settings (Coming Soon)
         </h3>
         <ul className="space-y-2 text-text-secondary text-sm">
-          <li>• Update restaurant profile and contact info</li>
-          <li>• Upload logo and cover images</li>
           <li>• Customize ordering page theme</li>
           <li>• Set business hours and holidays</li>
           <li>• Configure tax rates and payment methods</li>
@@ -185,6 +186,202 @@ const RestaurantSettings: React.FC = () => {
         </ul>
       </Card>
     </div>
+  );
+};
+
+// Restaurant Profile Settings Component
+interface ProfileSettingsProps {
+  restaurant: Restaurant;
+  onUpdate: (r: Restaurant) => void;
+}
+
+const ProfileSettings: React.FC<ProfileSettingsProps> = ({ restaurant, onUpdate }) => {
+  const [logoUrl, setLogoUrl] = useState(restaurant.logo_url ?? "");
+  const [phone, setPhone] = useState(restaurant.phone ?? "");
+  const [address, setAddress] = useState(restaurant.address ?? "");
+  const [city, setCity] = useState(restaurant.city ?? "");
+  const [restaurantType, setRestaurantType] = useState(restaurant.restaurant_type ?? "");
+  const [welcomeMessage, setWelcomeMessage] = useState(restaurant.welcome_message ?? "");
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveSuccess(false);
+    setSaveError("");
+
+    const settings = {
+      logo_url: logoUrl.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      city: city.trim(),
+      restaurant_type: restaurantType.trim(),
+      welcome_message: welcomeMessage.trim(),
+    };
+
+    const updated = await updateRestaurantSettings(restaurant.id, settings);
+    setSaving(false);
+
+    if (updated) {
+      onUpdate(updated as Restaurant);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } else {
+      setSaveError("Failed to save profile settings");
+    }
+  };
+
+  return (
+    <Card>
+      <div className="flex items-start space-x-2 mb-4">
+        <Store className="w-6 h-6 text-accent" />
+        <div>
+          <h3 className="text-xl font-bold text-text">Restaurant Profile</h3>
+          <p className="text-text-secondary text-sm">
+            Customize how your restaurant appears to customers
+          </p>
+        </div>
+      </div>
+
+      {saveSuccess && <Alert type="success" message="Profile settings saved!" />}
+      {saveError && <Alert type="error" message={saveError} />}
+
+      <div className="space-y-4 mt-4">
+        {/* Logo URL */}
+        <div>
+          <label className="label mb-2">Logo URL</label>
+          <div className="flex gap-3 items-start">
+            <div className="flex-1">
+              <input
+                type="url"
+                value={logoUrl}
+                onChange={(e) => setLogoUrl(e.target.value)}
+                className="input-field"
+                placeholder="https://example.com/logo.png"
+              />
+              <p className="text-xs text-text-secondary mt-1">
+                Paste a URL to your restaurant logo image
+              </p>
+            </div>
+            {logoUrl && (
+              <img
+                src={logoUrl}
+                alt="Logo preview"
+                className="w-14 h-14 rounded-xl object-cover border border-gray-200"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Restaurant Type */}
+        <div>
+          <label className="label mb-2">Cuisine / Restaurant Type</label>
+          <input
+            type="text"
+            value={restaurantType}
+            onChange={(e) => setRestaurantType(e.target.value)}
+            className="input-field"
+            placeholder="e.g., Chinese Restaurant, Indian Cuisine, Café"
+          />
+        </div>
+
+        {/* Phone */}
+        <div>
+          <label className="label mb-2">Contact Number</label>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="input-field"
+            placeholder="+91 98765 43210"
+          />
+          <p className="text-xs text-text-secondary mt-1">
+            Shown on the menu page so customers can call you
+          </p>
+        </div>
+
+        {/* Address */}
+        <div>
+          <label className="label mb-2">Address</label>
+          <input
+            type="text"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            className="input-field"
+            placeholder="123 Main Street, City"
+          />
+        </div>
+
+        {/* City */}
+        <div>
+          <label className="label mb-2">City</label>
+          <input
+            type="text"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            className="input-field"
+            placeholder="e.g., Mumbai"
+          />
+        </div>
+
+        {/* Welcome Message */}
+        <div>
+          <label className="label mb-2">Welcome Message</label>
+          <textarea
+            value={welcomeMessage}
+            onChange={(e) => setWelcomeMessage(e.target.value)}
+            className="input-field min-h-[80px] resize-y"
+            placeholder="e.g., Welcome! Explore our authentic flavors – order fresh from your table 🍽️"
+            maxLength={200}
+          />
+          <p className="text-xs text-text-secondary mt-1">
+            A short greeting shown to customers at the top of your menu page ({welcomeMessage.length}/200)
+          </p>
+        </div>
+
+        {/* Preview */}
+        <div className="bg-accent/5 border border-accent/20 rounded-lg p-4">
+          <p className="font-semibold text-text text-sm mb-3">Header Preview:</p>
+          <div className="bg-white rounded-lg p-3 shadow-sm border">
+            <div className="flex items-center gap-3">
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt="Preview"
+                  className="w-12 h-12 rounded-xl object-cover border border-gray-100"
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-accent font-bold text-lg">
+                  {restaurant.name.charAt(0)}
+                </div>
+              )}
+              <div>
+                <p className="font-bold text-sm text-gray-800">{restaurant.name}</p>
+                {restaurantType && (
+                  <span className="inline-block text-[10px] px-1.5 py-0.5 bg-accent/10 text-accent rounded-full font-medium">
+                    {restaurantType}
+                  </span>
+                )}
+              </div>
+            </div>
+            {welcomeMessage && (
+              <p className="text-xs text-gray-600 italic mt-2">{welcomeMessage}</p>
+            )}
+            <div className="flex flex-wrap gap-3 mt-1.5 text-[11px] text-gray-500">
+              {address && <span>📍 {address}</span>}
+              {phone && <span>📞 {phone}</span>}
+            </div>
+          </div>
+        </div>
+
+        <Button onClick={handleSave} loading={saving} fullWidth icon={<Save className="w-4 h-4" />}>
+          Save Profile
+        </Button>
+      </div>
+    </Card>
   );
 };
 
@@ -281,14 +478,12 @@ const DeliverySettings: React.FC<DeliverySettingsProps> = ({ restaurant, onUpdat
           <button
             type="button"
             onClick={() => setDeliveryEnabled(!deliveryEnabled)}
-            className={`relative w-12 h-6 rounded-full transition-colors ${
-              deliveryEnabled ? "bg-accent" : "bg-border"
-            }`}
+            className={`relative w-12 h-6 rounded-full transition-colors ${deliveryEnabled ? "bg-accent" : "bg-border"
+              }`}
           >
             <span
-              className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                deliveryEnabled ? "translate-x-6" : "translate-x-0"
-              }`}
+              className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${deliveryEnabled ? "translate-x-6" : "translate-x-0"
+                }`}
             />
           </button>
         </div>

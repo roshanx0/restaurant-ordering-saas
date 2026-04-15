@@ -52,6 +52,7 @@ export interface Restaurant {
   free_delivery_above?: number;
   min_delivery_order?: number;
   delivery_tiers?: { label: string; max_km: number; fee: number }[];
+  welcome_message?: string;
   created_at: string;
   updated_at: string;
 }

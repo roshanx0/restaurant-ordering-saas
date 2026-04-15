@@ -10,6 +10,8 @@ import {
   CheckCircle,
   Package,
   Globe,
+  MapPin,
+  Phone,
 } from "lucide-react";
 import {
   Card,
@@ -237,21 +239,28 @@ const CustomerMenu: React.FC = () => {
       {/* Header */}
       <div className="bg-white shadow-sm sticky top-0 z-40">
         <div className="max-w-screen-lg mx-auto px-4 py-3">
-          <div className="flex items-center gap-3 mb-3">
-            {restaurant.logo_url && (
+          {/* Top row: logo, name, cart, language */}
+          <div className="flex items-center gap-3">
+            {restaurant.logo_url ? (
               <img
                 src={restaurant.logo_url}
                 alt={restaurant.name}
-                className="w-12 h-12 rounded-lg object-cover"
+                className="w-14 h-14 rounded-xl object-cover border border-gray-100 shadow-sm"
               />
+            ) : (
+              <div className="w-14 h-14 rounded-xl bg-accent/10 flex items-center justify-center text-accent font-bold text-xl">
+                {restaurant.name.charAt(0)}
+              </div>
             )}
             <div className="flex-1 min-w-0">
               <h1 className="font-bold text-lg text-gray-800 truncate">
                 {restaurant.name}
               </h1>
-              <p className="text-xs text-gray-500">
-                {restaurant.restaurant_type}
-              </p>
+              {restaurant.restaurant_type && (
+                <span className="inline-block text-[11px] px-2 py-0.5 bg-accent/10 text-accent rounded-full font-medium mt-0.5">
+                  {restaurant.restaurant_type}
+                </span>
+              )}
             </div>
             <button
               onClick={() => setShowCart(true)}
@@ -278,6 +287,31 @@ const CustomerMenu: React.FC = () => {
               {i18n.language === 'en' ? '中文' : 'EN'}
             </button>
           </div>
+
+          {/* Info row: address, phone, welcome message */}
+          {(restaurant.address || restaurant.phone || restaurant.welcome_message) && (
+            <div className="mt-2 pt-2 border-t border-gray-100">
+              {restaurant.welcome_message && (
+                <p className="text-sm text-gray-600 italic mb-1.5">
+                  {restaurant.welcome_message}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+                {restaurant.address && (
+                  <span className="flex items-center gap-1">
+                    <MapPin className="w-3 h-3" />
+                    {restaurant.address}
+                  </span>
+                )}
+                {restaurant.phone && (
+                  <a href={`tel:${restaurant.phone}`} className="flex items-center gap-1 hover:text-accent transition-colors">
+                    <Phone className="w-3 h-3" />
+                    {restaurant.phone}
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Search + Category Tabs */}
