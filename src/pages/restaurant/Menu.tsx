@@ -161,11 +161,10 @@ const Menu: React.FC = () => {
                 setCategoryFilter(category || "all");
                 setCurrentPage(1);
               }}
-              className={`px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
-                categoryFilter === category
+              className={`px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${categoryFilter === category
                   ? "bg-accent text-white"
                   : "bg-white border border-border text-text-secondary hover:bg-bg-subtle"
-              }`}
+                }`}
             >
               {category === "all" ? "All Items" : category}
             </button>
@@ -197,18 +196,19 @@ const Menu: React.FC = () => {
           {paginatedItems.map((item) => (
             <Card
               key={item.id}
-              className={`hover:shadow-lg transition-shadow ${
-                !item.is_available ? "opacity-60" : ""
-              }`}
+              className={`hover:shadow-lg transition-shadow ${!item.is_available ? "opacity-60" : ""
+                }`}
             >
               <div className="flex flex-col lg:flex-row gap-4">
                 {/* Image */}
                 {item.image_url && (
-                  <img
-                    src={item.image_url}
-                    alt={item.name}
-                    className="w-full h-48 sm:h-40 lg:w-32 lg:h-32 object-cover rounded-lg"
-                  />
+                  <div className="flex-shrink-0 w-full h-48 sm:h-40 lg:w-40 lg:h-32 rounded-lg overflow-hidden">
+                    <img
+                      src={item.image_url}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
                 )}
 
                 {/* Details */}
@@ -342,11 +342,10 @@ const Menu: React.FC = () => {
                   <button
                     key={p}
                     onClick={() => setCurrentPage(p)}
-                    className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
-                      safePage === p
+                    className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${safePage === p
                         ? "bg-accent text-white"
                         : "border border-border hover:bg-bg-subtle text-text-secondary"
-                    }`}
+                      }`}
                   >
                     {p}
                   </button>

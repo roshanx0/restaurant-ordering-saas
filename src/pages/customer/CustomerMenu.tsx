@@ -247,25 +247,24 @@ const CustomerMenu: React.FC = () => {
             />
           </div>
         </div>
-      </div>
 
-      {/* Category Tabs */}
-      <div className="bg-white border-b sticky top-[108px] z-30">
-        <div className="max-w-screen-lg mx-auto px-4">
-          <div className="flex gap-2 overflow-x-auto py-2 scrollbar-hide">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setCategoryFilter(category || "all")}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${
-                  categoryFilter === category
-                    ? "bg-accent text-white"
-                    : "bg-gray-100 text-gray-600"
-                }`}
-              >
-                {category === "all" ? "All" : category}
-              </button>
-            ))}
+        {/* Category Tabs */}
+        <div className="border-t">
+          <div className="max-w-screen-lg mx-auto px-4">
+            <div className="flex gap-2 overflow-x-auto py-2 scrollbar-hide">
+              {categories.map((category) => (
+                <button
+                  key={category}
+                  onClick={() => setCategoryFilter(category || "all")}
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${categoryFilter === category
+                      ? "bg-accent text-white"
+                      : "bg-gray-100 text-gray-600"
+                    }`}
+                >
+                  {category === "all" ? "All" : category}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -277,7 +276,7 @@ const CustomerMenu: React.FC = () => {
             <p className="text-gray-400 text-sm">No items found</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {filteredItems.map((item) => {
               const quantity = getItemQuantity(item.id);
               const hasVariations =
@@ -320,8 +319,8 @@ const CustomerMenu: React.FC = () => {
                         <p className="font-bold text-gray-800">
                           {item.sizes && item.sizes.length > 0
                             ? formatCurrency(
-                                Math.min(...item.sizes.map((s) => s.price))
-                              )
+                              Math.min(...item.sizes.map((s) => s.price))
+                            )
                             : formatCurrency(item.base_price)}
                         </p>
                       </div>
@@ -603,11 +602,10 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 <button
                   key={size.name}
                   onClick={() => setSelectedSize(size)}
-                  className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${
-                    selectedSize?.name === size.name
+                  className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedSize?.name === size.name
                       ? "border-accent bg-accent/5"
                       : "border-border hover:border-accent/50"
-                  }`}
+                    }`}
                 >
                   <span className="font-medium text-text">{size.name}</span>
                   <span className="text-accent font-semibold">
@@ -628,11 +626,10 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 <button
                   key={addon.name}
                   onClick={() => toggleAddon(addon)}
-                  className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${
-                    selectedAddons.find((a) => a.name === addon.name)
+                  className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedAddons.find((a) => a.name === addon.name)
                       ? "border-accent bg-accent/5"
                       : "border-border hover:border-accent/50"
-                  }`}
+                    }`}
                 >
                   <span className="font-medium text-text">{addon.name}</span>
                   <span className="text-accent font-semibold">
@@ -830,33 +827,30 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <button
               type="button"
               onClick={() => setOrderType("table")}
-              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${
-                orderType === "table"
+              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "table"
                   ? "border-accent bg-accent/10 text-accent"
                   : "border-border hover:border-accent/50"
-              }`}
+                }`}
             >
               🍽️ Dine In
             </button>
             <button
               type="button"
               onClick={() => setOrderType("takeaway")}
-              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${
-                orderType === "takeaway"
+              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "takeaway"
                   ? "border-accent bg-accent/10 text-accent"
                   : "border-border hover:border-accent/50"
-              }`}
+                }`}
             >
               🥡 Takeaway
             </button>
             <button
               type="button"
               onClick={() => setOrderType("pickup")}
-              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${
-                orderType === "pickup"
+              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "pickup"
                   ? "border-accent bg-accent/10 text-accent"
                   : "border-border hover:border-accent/50"
-              }`}
+                }`}
             >
               🏪 Pickup
             </button>
@@ -864,11 +858,10 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <button
                 type="button"
                 onClick={() => setOrderType("delivery")}
-                className={`p-4 rounded-lg border-2 font-semibold transition-colors ${
-                  orderType === "delivery"
+                className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "delivery"
                     ? "border-accent bg-accent/10 text-accent"
                     : "border-border hover:border-accent/50"
-                }`}
+                  }`}
               >
                 🚗 Delivery
               </button>
@@ -914,11 +907,10 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       key={index}
                       type="button"
                       onClick={() => setSelectedTierIndex(index)}
-                      className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${
-                        selectedTierIndex === index
+                      className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedTierIndex === index
                           ? "border-accent bg-accent/10"
                           : "border-border hover:border-accent/50"
-                      }`}
+                        }`}
                     >
                       <span className={`font-medium ${selectedTierIndex === index ? "text-accent" : "text-text"}`}>
                         {tier.label}
