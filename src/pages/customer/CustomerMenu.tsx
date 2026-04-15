@@ -257,8 +257,8 @@ const CustomerMenu: React.FC = () => {
                   key={category}
                   onClick={() => setCategoryFilter(category || "all")}
                   className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${categoryFilter === category
-                      ? "bg-accent text-white"
-                      : "bg-gray-100 text-gray-600"
+                    ? "bg-accent text-white"
+                    : "bg-gray-100 text-gray-600"
                     }`}
                 >
                   {category === "all" ? "All" : category}
@@ -603,8 +603,8 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                   key={size.name}
                   onClick={() => setSelectedSize(size)}
                   className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedSize?.name === size.name
-                      ? "border-accent bg-accent/5"
-                      : "border-border hover:border-accent/50"
+                    ? "border-accent bg-accent/5"
+                    : "border-border hover:border-accent/50"
                     }`}
                 >
                   <span className="font-medium text-text">{size.name}</span>
@@ -627,8 +627,8 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                   key={addon.name}
                   onClick={() => toggleAddon(addon)}
                   className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedAddons.find((a) => a.name === addon.name)
-                      ? "border-accent bg-accent/5"
-                      : "border-border hover:border-accent/50"
+                    ? "border-accent bg-accent/5"
+                    : "border-border hover:border-accent/50"
                     }`}
                 >
                   <span className="font-medium text-text">{addon.name}</span>
@@ -828,8 +828,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               type="button"
               onClick={() => setOrderType("table")}
               className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "table"
-                  ? "border-accent bg-accent/10 text-accent"
-                  : "border-border hover:border-accent/50"
+                ? "border-accent bg-accent/10 text-accent"
+                : "border-border hover:border-accent/50"
                 }`}
             >
               🍽️ Dine In
@@ -838,8 +838,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               type="button"
               onClick={() => setOrderType("takeaway")}
               className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "takeaway"
-                  ? "border-accent bg-accent/10 text-accent"
-                  : "border-border hover:border-accent/50"
+                ? "border-accent bg-accent/10 text-accent"
+                : "border-border hover:border-accent/50"
                 }`}
             >
               🥡 Takeaway
@@ -848,8 +848,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               type="button"
               onClick={() => setOrderType("pickup")}
               className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "pickup"
-                  ? "border-accent bg-accent/10 text-accent"
-                  : "border-border hover:border-accent/50"
+                ? "border-accent bg-accent/10 text-accent"
+                : "border-border hover:border-accent/50"
                 }`}
             >
               🏪 Pickup
@@ -859,8 +859,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 type="button"
                 onClick={() => setOrderType("delivery")}
                 className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "delivery"
-                    ? "border-accent bg-accent/10 text-accent"
-                    : "border-border hover:border-accent/50"
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border hover:border-accent/50"
                   }`}
               >
                 🚗 Delivery
@@ -908,8 +908,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       type="button"
                       onClick={() => setSelectedTierIndex(index)}
                       className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedTierIndex === index
-                          ? "border-accent bg-accent/10"
-                          : "border-border hover:border-accent/50"
+                        ? "border-accent bg-accent/10"
+                        : "border-border hover:border-accent/50"
                         }`}
                     >
                       <span className={`font-medium ${selectedTierIndex === index ? "text-accent" : "text-text"}`}>
