@@ -69,10 +69,12 @@ const Menu: React.FC = () => {
   ];
 
   const filteredItems = menuItems.filter((item) => {
-    const matchesSearch = item.name
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
-    const itemCategoryName = getCategoryName(item);
+    const term = searchTerm.toLowerCase();
+    const itemCategoryName = getCategoryName(item) || "";
+    const matchesSearch =
+      item.name.toLowerCase().includes(term) ||
+      (item.description || "").toLowerCase().includes(term) ||
+      itemCategoryName.toLowerCase().includes(term);
     const matchesCategory =
       categoryFilter === "all" || itemCategoryName === categoryFilter;
     return matchesSearch && matchesCategory;
@@ -133,7 +135,7 @@ const Menu: React.FC = () => {
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="flex-1">
           <Input
-            placeholder="Search menu items..."
+            placeholder="Search by name, category, or description..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             icon={<Search className="w-5 h-5" />}
