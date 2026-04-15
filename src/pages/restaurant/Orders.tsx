@@ -413,21 +413,26 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
               >
                 <div className="flex-1">
                   <p className="font-medium text-text">
-                    {item.quantity}x {item.name}
+                    {item.qty || item.quantity || 1}x {item.item || item.name || 'Unknown Item'}
                   </p>
-                  {item.size && (
+                  {(item.selected_size || item.size) && (
                     <p className="text-sm text-text-secondary">
-                      Size: {item.size}
+                      Size: {item.selected_size?.name || item.size}
                     </p>
                   )}
-                  {item.addons && item.addons.length > 0 && (
+                  {((item.selected_addons && item.selected_addons.length > 0) || (item.addons && item.addons.length > 0)) && (
                     <p className="text-sm text-text-secondary">
-                      Add-ons: {item.addons.join(", ")}
+                      Add-ons: {(item.selected_addons || item.addons)?.map((a: any) => typeof a === 'string' ? a : a.name).join(", ")}
+                    </p>
+                  )}
+                  {item.special_instructions && (
+                    <p className="text-sm text-accent-secondary italic">
+                      Note: {item.special_instructions}
                     </p>
                   )}
                 </div>
                 <p className="font-semibold text-text">
-                  {formatCurrency(item.item_total || item.subtotal || 0)}
+                  {formatCurrency(Number(item.item_total || item.price || item.subtotal || 0))}
                 </p>
               </div>
             ))}
@@ -438,21 +443,21 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         <div className="border-t border-border pt-4 space-y-2">
           <div className="flex justify-between text-text-secondary">
             <span>Subtotal</span>
-            <span>{formatCurrency(order.subtotal)}</span>
+            <span>{formatCurrency(Number(order.subtotal))}</span>
           </div>
           <div className="flex justify-between text-text-secondary">
             <span>Tax</span>
-            <span>{formatCurrency(order.tax)}</span>
+            <span>{formatCurrency(Number(order.tax))}</span>
           </div>
-          {order.discount && order.discount > 0 && (
+          {Number(order.discount) > 0 && (
             <div className="flex justify-between text-success">
               <span>Discount</span>
-              <span>-{formatCurrency(order.discount)}</span>
+              <span>-{formatCurrency(Number(order.discount))}</span>
             </div>
           )}
           <div className="flex justify-between text-lg font-bold text-text pt-2 border-t border-border">
             <span>Total</span>
-            <span>{formatCurrency(order.total)}</span>
+            <span>{formatCurrency(Number(order.total))}</span>
           </div>
         </div>
 
