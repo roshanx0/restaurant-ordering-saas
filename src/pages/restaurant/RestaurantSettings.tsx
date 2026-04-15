@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette } from "lucide-react";
+import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette, CheckCircle } from "lucide-react";
 import { Card, Button, Loading, Alert } from "../../components/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "../../config/supabase";
@@ -305,11 +305,19 @@ const ThemeSettings: React.FC<ThemeSettingsProps> = ({ restaurant, onUpdate }) =
           </div>
         </div>
 
-        {selectedPreset !== currentPreset && (
-          <Button onClick={handleSave} loading={saving} fullWidth icon={<Save className="w-4 h-4" />}>
-            Save Theme
-          </Button>
-        )}
+        <div className="flex justify-center">
+          {selectedPreset !== currentPreset && (
+            <Button
+              onClick={handleSave}
+              loading={saving}
+              icon={saveSuccess ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+              className={saveSuccess ? "!bg-success hover:!bg-success" : ""}
+            >
+              {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Theme"}
+            </Button>
+          )}
+          {saveError && <Alert type="error" message={saveError} />}
+        </div>
       </div>
     </Card>
   );
@@ -369,9 +377,6 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ restaurant, onUpdate 
           </p>
         </div>
       </div>
-
-      {saveSuccess && <Alert type="success" message="Profile settings saved!" />}
-      {saveError && <Alert type="error" message={saveError} />}
 
       <div className="space-y-4 mt-4">
         {/* Logo URL */}
@@ -503,9 +508,17 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ restaurant, onUpdate 
           </div>
         </div>
 
-        <Button onClick={handleSave} loading={saving} fullWidth icon={<Save className="w-4 h-4" />}>
-          Save Profile
-        </Button>
+        <div className="flex justify-center gap-2 items-center">
+          {saveError && <Alert type="error" message={saveError} />}
+          <Button
+            onClick={handleSave}
+            loading={saving}
+            icon={saveSuccess ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+            className={saveSuccess ? "!bg-success hover:!bg-success" : ""}
+          >
+            {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Profile"}
+          </Button>
+        </div>
       </div>
     </Card>
   );
@@ -588,9 +601,6 @@ const DeliverySettings: React.FC<DeliverySettingsProps> = ({ restaurant, onUpdat
           </p>
         </div>
       </div>
-
-      {saveSuccess && <Alert type="success" message="Delivery settings saved!" />}
-      {saveError && <Alert type="error" message={saveError} />}
 
       <div className="space-y-5 mt-4">
         {/* Enable Delivery Toggle */}
@@ -760,9 +770,17 @@ const DeliverySettings: React.FC<DeliverySettingsProps> = ({ restaurant, onUpdat
           </div>
         )}
 
-        <Button onClick={handleSave} loading={saving} fullWidth>
-          Save Delivery Settings
-        </Button>
+        <div className="flex justify-center gap-2 items-center">
+          {saveError && <Alert type="error" message={saveError} />}
+          <Button
+            onClick={handleSave}
+            loading={saving}
+            icon={saveSuccess ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+            className={saveSuccess ? "!bg-success hover:!bg-success" : ""}
+          >
+            {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Delivery Settings"}
+          </Button>
+        </div>
       </div>
     </Card>
   );
