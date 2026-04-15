@@ -207,7 +207,7 @@ const Menu: React.FC = () => {
                   <img
                     src={item.image_url}
                     alt={item.name}
-                    className="w-full lg:w-32 h-32 object-cover rounded-lg"
+                    className="w-full h-48 sm:h-40 lg:w-32 lg:h-32 object-cover rounded-lg"
                   />
                 )}
 
