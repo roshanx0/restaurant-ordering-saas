@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Trash2, Store, Save } from "lucide-react";
+import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette } from "lucide-react";
 import { Card, Button, Loading, Alert } from "../../components/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "../../config/supabase";
 import type { Restaurant } from "../../config/supabase";
 import { updateRestaurantSettings } from "../../services/restaurantService";
 import { formatCurrency } from "../../utils/helpers";
+import { THEME_PRESETS } from "../../config/theme";
 
 const RestaurantSettings: React.FC = () => {
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
@@ -170,6 +171,9 @@ const RestaurantSettings: React.FC = () => {
       {/* Restaurant Profile Settings */}
       <ProfileSettings restaurant={restaurant} onUpdate={setRestaurant} />
 
+      {/* Theme Settings */}
+      <ThemeSettings restaurant={restaurant} onUpdate={setRestaurant} />
+
       {/* Delivery Settings */}
       <DeliverySettings restaurant={restaurant} onUpdate={setRestaurant} />
 
@@ -179,13 +183,135 @@ const RestaurantSettings: React.FC = () => {
           Additional Settings (Coming Soon)
         </h3>
         <ul className="space-y-2 text-text-secondary text-sm">
-          <li>• Customize ordering page theme</li>
           <li>• Set business hours and holidays</li>
           <li>• Configure tax rates and payment methods</li>
           <li>• Change password and security settings</li>
         </ul>
       </Card>
     </div>
+  );
+};
+
+// Theme Settings Component
+interface ThemeSettingsProps {
+  restaurant: Restaurant;
+  onUpdate: (r: Restaurant) => void;
+}
+
+const ThemeSettings: React.FC<ThemeSettingsProps> = ({ restaurant, onUpdate }) => {
+  const currentPreset = restaurant.theme?.preset || "default";
+  const [selectedPreset, setSelectedPreset] = useState(currentPreset);
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveSuccess(false);
+    setSaveError("");
+
+    const updated = await updateRestaurantSettings(restaurant.id, {
+      theme: { preset: selectedPreset },
+    });
+    setSaving(false);
+
+    if (updated) {
+      onUpdate(updated as Restaurant);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } else {
+      setSaveError("Failed to save theme settings");
+    }
+  };
+
+  const presetList = Object.values(THEME_PRESETS);
+
+  return (
+    <Card>
+      <div className="flex items-start space-x-2 mb-4">
+        <Palette className="w-6 h-6 text-accent" />
+        <div>
+          <h3 className="text-xl font-bold text-text">Menu Page Theme</h3>
+          <p className="text-text-secondary text-sm">
+            Choose an accent color for your customer-facing menu page
+          </p>
+        </div>
+      </div>
+
+      {saveSuccess && <Alert type="success" message="Theme saved!" />}
+      {saveError && <Alert type="error" message={saveError} />}
+
+      <div className="space-y-4 mt-4">
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-3">
+          {presetList.map((preset) => (
+            <button
+              key={preset.name}
+              type="button"
+              onClick={() => setSelectedPreset(preset.name)}
+              className={`group flex flex-col items-center gap-1.5`}
+              title={preset.label}
+            >
+              <div
+                className={`w-10 h-10 rounded-full border-[3px] transition-all ${selectedPreset === preset.name
+                  ? "border-gray-800 scale-110 shadow-md"
+                  : "border-transparent hover:scale-105"
+                  }`}
+                style={{ backgroundColor: preset.hex }}
+              />
+              <span className={`text-[10px] leading-tight text-center ${selectedPreset === preset.name ? "font-semibold text-text" : "text-text-secondary"
+                }`}>
+                {preset.label.split(" ")[0]}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Preview */}
+        <div className="border rounded-lg p-4 bg-gray-50">
+          <p className="font-semibold text-text text-sm mb-3">Preview:</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className="px-4 py-1.5 rounded-full text-sm font-medium text-white"
+              style={{ backgroundColor: THEME_PRESETS[selectedPreset].hex }}
+            >
+              Category Tab
+            </span>
+            <button
+              className="px-5 py-1.5 border-2 font-bold text-xs rounded-md"
+              style={{
+                borderColor: THEME_PRESETS[selectedPreset].hex,
+                color: THEME_PRESETS[selectedPreset].hex,
+              }}
+            >
+              ADD 🛒
+            </button>
+            <div
+              className="flex items-center text-white rounded-md px-2 py-1 text-sm"
+              style={{ backgroundColor: THEME_PRESETS[selectedPreset].hex }}
+            >
+              <Minus className="w-3.5 h-3.5" />
+              <span className="px-3 font-bold">2</span>
+              <Plus className="w-3.5 h-3.5" />
+            </div>
+            <span
+              className="inline-block text-[11px] px-2 py-0.5 rounded-full font-medium"
+              style={{
+                backgroundColor: THEME_PRESETS[selectedPreset].hex + "1a",
+                color: THEME_PRESETS[selectedPreset].hex,
+              }}
+            >
+              Restaurant Type
+            </span>
+          </div>
+        </div>
+
+        {selectedPreset !== currentPreset && (
+          <Button onClick={handleSave} loading={saving} fullWidth icon={<Save className="w-4 h-4" />}>
+            Save Theme
+          </Button>
+        )}
+      </div>
+    </Card>
   );
 };
 

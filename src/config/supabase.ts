@@ -53,6 +53,7 @@ export interface Restaurant {
   min_delivery_order?: number;
   delivery_tiers?: { label: string; max_km: number; fee: number }[];
   welcome_message?: string;
+  theme?: { preset: string };
   created_at: string;
   updated_at: string;
 }

@@ -29,6 +29,7 @@ import {
 import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency, isValidPhone, getTranslatedField } from "../../utils/helpers";
 import { supabase } from "../../config/supabase";
+import { getThemeCSS } from "../../config/theme";
 
 interface CartItem extends MenuItem {
   quantity: number;
@@ -234,8 +235,10 @@ const CustomerMenu: React.FC = () => {
     }
   };
 
+  const themeStyle = getThemeCSS(restaurant.theme?.preset) as React.CSSProperties;
+
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div className="min-h-screen bg-gray-50 pb-20" style={themeStyle}>
       {/* Header */}
       <div className="bg-white shadow-sm sticky top-0 z-40">
         <div className="max-w-screen-lg mx-auto px-4 py-3">
