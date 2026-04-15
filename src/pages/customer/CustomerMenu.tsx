@@ -399,6 +399,7 @@ const CustomerMenu: React.FC = () => {
         isOpen={showCheckout}
         cart={cart}
         restaurantId={restaurant.id}
+        restaurant={restaurant}
         onClose={() => setShowCheckout(false)}
         onSuccess={() => {
           setCart([]);
@@ -666,6 +667,7 @@ interface CheckoutModalProps {
   isOpen: boolean;
   cart: CartItem[];
   restaurantId: string;
+  restaurant: any;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -674,6 +676,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   isOpen,
   cart,
   restaurantId,
+  restaurant,
   onClose,
   onSuccess,
 }) => {
@@ -682,17 +685,27 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [orderType, setOrderType] = useState<"table" | "takeaway" | "pickup" | "delivery">("table");
   const [tableNumber, setTableNumber] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [selectedTierIndex, setSelectedTierIndex] = useState<number>(0);
   const [estimatedPickupTime, setEstimatedPickupTime] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  const deliveryFee = orderType === "delivery" ? 40 : 0; // ₹40 delivery fee
+  const deliveryEnabled = restaurant?.delivery_enabled ?? false;
+  const deliveryTiers: { label: string; max_km: number; fee: number }[] = restaurant?.delivery_tiers ?? [];
+  const freeDeliveryAbove = Number(restaurant?.free_delivery_above ?? 0);
+  const minDeliveryOrder = Number(restaurant?.min_delivery_order ?? 0);
+
   const subtotal = cart.reduce(
     (sum, item) => sum + item.itemTotal * item.quantity,
     0
   );
+  const selectedTier = deliveryTiers[selectedTierIndex];
+  const tierFee = selectedTier?.fee ?? 0;
+  const deliveryFee = orderType === "delivery"
+    ? (freeDeliveryAbove > 0 && subtotal >= freeDeliveryAbove ? 0 : tierFee)
+    : 0;
   const tax = subtotal * 0.13; // 13% tax in Ontario
   const total = subtotal + tax + deliveryFee;
 
@@ -717,6 +730,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     if (orderType === "delivery" && !deliveryAddress.trim()) {
       setError("Please enter delivery address");
+      return;
+    }
+
+    if (orderType === "delivery" && minDeliveryOrder > 0 && subtotal < minDeliveryOrder) {
+      setError(`Minimum order for delivery is ${formatCurrency(minDeliveryOrder)}`);
       return;
     }
 
@@ -773,6 +791,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setCustomerPhone("");
     setTableNumber("");
     setDeliveryAddress("");
+    setSelectedTierIndex(0);
     setEstimatedPickupTime("");
     setNotes("");
     setOrderType("table");
@@ -841,17 +860,19 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
             >
               🏪 Pickup
             </button>
-            <button
-              type="button"
-              onClick={() => setOrderType("delivery")}
-              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${
-                orderType === "delivery"
-                  ? "border-accent bg-accent/10 text-accent"
-                  : "border-border hover:border-accent/50"
-              }`}
-            >
-              🚗 Delivery
-            </button>
+            {deliveryEnabled && (
+              <button
+                type="button"
+                onClick={() => setOrderType("delivery")}
+                className={`p-4 rounded-lg border-2 font-semibold transition-colors ${
+                  orderType === "delivery"
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-border hover:border-accent/50"
+                }`}
+              >
+                🚗 Delivery
+              </button>
+            )}
           </div>
         </div>
 
@@ -880,9 +901,39 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </div>
         )}
 
-        {/* Delivery Address (only for delivery) */}
+        {/* Delivery Address & Zone (only for delivery) */}
         {orderType === "delivery" && (
-          <div>
+          <div className="space-y-3">
+            {/* Distance Zone Selector */}
+            {deliveryTiers.length > 0 && (
+              <div>
+                <label className="label mb-2">How far are you?</label>
+                <div className="space-y-2">
+                  {deliveryTiers.map((tier, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => setSelectedTierIndex(index)}
+                      className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${
+                        selectedTierIndex === index
+                          ? "border-accent bg-accent/10"
+                          : "border-border hover:border-accent/50"
+                      }`}
+                    >
+                      <span className={`font-medium ${selectedTierIndex === index ? "text-accent" : "text-text"}`}>
+                        {tier.label}
+                      </span>
+                      <span className={`font-semibold ${selectedTierIndex === index ? "text-accent" : "text-text-secondary"}`}>
+                        {freeDeliveryAbove > 0 && subtotal >= freeDeliveryAbove
+                          ? "Free!"
+                          : formatCurrency(tier.fee)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <Input
               label="Delivery Address"
               value={deliveryAddress}
@@ -890,7 +941,24 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               placeholder="Enter full delivery address"
               required
             />
-            <p className="text-sm text-accent mt-1">Delivery fee: {formatCurrency(deliveryFee)}</p>
+
+            <div className="text-sm space-y-1">
+              {freeDeliveryAbove > 0 && deliveryFee > 0 && (
+                <p className="text-text-secondary">
+                  Free delivery on orders above {formatCurrency(freeDeliveryAbove)}
+                  {` (need ${formatCurrency(freeDeliveryAbove - subtotal)} more)`}
+                </p>
+              )}
+              {freeDeliveryAbove > 0 && deliveryFee === 0 && orderType === "delivery" && (
+                <p className="text-success font-medium">✓ Free delivery!</p>
+              )}
+              {minDeliveryOrder > 0 && subtotal < minDeliveryOrder && (
+                <p className="text-error">
+                  Minimum order for delivery: {formatCurrency(minDeliveryOrder)}
+                  {` (need ${formatCurrency(minDeliveryOrder - subtotal)} more)`}
+                </p>
+              )}
+            </div>
           </div>
         )}
 

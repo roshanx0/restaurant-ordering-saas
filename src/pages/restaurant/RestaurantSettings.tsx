@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { Download, QrCode as QrCodeIcon, ExternalLink } from "lucide-react";
+import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Trash2 } from "lucide-react";
 import { Card, Button, Loading, Alert } from "../../components/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "../../config/supabase";
 import type { Restaurant } from "../../config/supabase";
+import { updateRestaurantSettings } from "../../services/restaurantService";
+import { formatCurrency } from "../../utils/helpers";
 
 const RestaurantSettings: React.FC = () => {
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
@@ -165,6 +167,9 @@ const RestaurantSettings: React.FC = () => {
         </div>
       </Card>
 
+      {/* Delivery Settings */}
+      <DeliverySettings restaurant={restaurant} onUpdate={setRestaurant} />
+
       {/* Additional Settings Placeholder */}
       <Card className="bg-bg-subtle">
         <h3 className="text-lg font-bold text-text mb-3">
@@ -180,6 +185,265 @@ const RestaurantSettings: React.FC = () => {
         </ul>
       </Card>
     </div>
+  );
+};
+
+// Delivery Settings Component
+interface DeliverySettingsProps {
+  restaurant: Restaurant;
+  onUpdate: (r: Restaurant) => void;
+}
+
+const DEFAULT_TIERS = [
+  { label: "Nearby (0-2 km)", max_km: 2, fee: 5 },
+  { label: "Medium (2-5 km)", max_km: 5, fee: 8 },
+  { label: "Far (5-8 km)", max_km: 8, fee: 12 },
+];
+
+const DeliverySettings: React.FC<DeliverySettingsProps> = ({ restaurant, onUpdate }) => {
+  const [deliveryEnabled, setDeliveryEnabled] = useState(restaurant.delivery_enabled ?? false);
+  const [freeDeliveryAbove, setFreeDeliveryAbove] = useState(String(restaurant.free_delivery_above ?? 0));
+  const [minDeliveryOrder, setMinDeliveryOrder] = useState(String(restaurant.min_delivery_order ?? 0));
+  const [tiers, setTiers] = useState(restaurant.delivery_tiers ?? DEFAULT_TIERS);
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  const updateTier = (index: number, field: string, value: string) => {
+    const updated = [...tiers];
+    if (field === "label") {
+      updated[index] = { ...updated[index], label: value };
+    } else if (field === "max_km") {
+      updated[index] = { ...updated[index], max_km: Number(value) || 0 };
+    } else if (field === "fee") {
+      updated[index] = { ...updated[index], fee: Number(value) || 0 };
+    }
+    setTiers(updated);
+  };
+
+  const addTier = () => {
+    const lastKm = tiers.length > 0 ? tiers[tiers.length - 1].max_km : 0;
+    setTiers([...tiers, { label: `${lastKm}-${lastKm + 3} km`, max_km: lastKm + 3, fee: 10 }]);
+  };
+
+  const removeTier = (index: number) => {
+    setTiers(tiers.filter((_, i) => i !== index));
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveSuccess(false);
+    setSaveError("");
+
+    const settings = {
+      delivery_enabled: deliveryEnabled,
+      free_delivery_above: Number(freeDeliveryAbove) || 0,
+      min_delivery_order: Number(minDeliveryOrder) || 0,
+      delivery_tiers: tiers,
+    };
+
+    const updated = await updateRestaurantSettings(restaurant.id, settings);
+    setSaving(false);
+
+    if (updated) {
+      onUpdate(updated as Restaurant);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } else {
+      setSaveError("Failed to save delivery settings");
+    }
+  };
+
+  return (
+    <Card>
+      <div className="flex items-start space-x-2 mb-4">
+        <Truck className="w-6 h-6 text-accent" />
+        <div>
+          <h3 className="text-xl font-bold text-text">Delivery Settings</h3>
+          <p className="text-text-secondary text-sm">
+            Configure delivery options for your customers
+          </p>
+        </div>
+      </div>
+
+      {saveSuccess && <Alert type="success" message="Delivery settings saved!" />}
+      {saveError && <Alert type="error" message={saveError} />}
+
+      <div className="space-y-5 mt-4">
+        {/* Enable Delivery Toggle */}
+        <div className="flex items-center justify-between p-4 bg-bg-subtle rounded-lg">
+          <div>
+            <p className="font-medium text-text">Enable Delivery</p>
+            <p className="text-sm text-text-secondary">
+              Allow customers to order for delivery
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeliveryEnabled(!deliveryEnabled)}
+            className={`relative w-12 h-6 rounded-full transition-colors ${
+              deliveryEnabled ? "bg-accent" : "bg-border"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                deliveryEnabled ? "translate-x-6" : "translate-x-0"
+              }`}
+            />
+          </button>
+        </div>
+
+        {deliveryEnabled && (
+          <div className="space-y-5 pl-1">
+            {/* Delivery Tiers */}
+            <div>
+              <label className="label mb-3">Delivery Distance Tiers</label>
+              <p className="text-sm text-text-secondary mb-3">
+                Customers will choose their distance zone at checkout. Orders beyond the last tier are not available.
+              </p>
+              <div className="space-y-3">
+                {tiers.map((tier, index) => {
+                  const prevKm = index === 0 ? 0 : tiers[index - 1].max_km;
+                  return (
+                    <div key={index} className="flex items-center gap-3 p-3 bg-bg-subtle rounded-lg">
+                      <div className="flex-1 grid grid-cols-3 gap-3">
+                        {/* Label */}
+                        <input
+                          type="text"
+                          value={tier.label}
+                          onChange={(e) => updateTier(index, "label", e.target.value)}
+                          className="input-field text-sm"
+                          placeholder="Zone name"
+                        />
+                        {/* Distance */}
+                        <div className="flex items-center gap-1">
+                          <span className="text-sm text-text-secondary whitespace-nowrap">{prevKm} –</span>
+                          <input
+                            type="number"
+                            min={prevKm}
+                            step="1"
+                            value={tier.max_km}
+                            onChange={(e) => updateTier(index, "max_km", e.target.value)}
+                            className="input-field text-sm w-20"
+                          />
+                          <span className="text-sm text-text-secondary">km</span>
+                        </div>
+                        {/* Fee */}
+                        <div className="flex items-center gap-1">
+                          <span className="text-sm text-text-secondary">₹</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={tier.fee}
+                            onChange={(e) => updateTier(index, "fee", e.target.value)}
+                            className="input-field text-sm w-20"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeTier(index)}
+                        className="p-1.5 text-error hover:bg-error/10 rounded"
+                        title="Remove tier"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={addTier}
+                className="mt-3 flex items-center gap-1.5 text-sm text-accent hover:text-accent-secondary font-medium"
+              >
+                <Plus className="w-4 h-4" />
+                Add Distance Tier
+              </button>
+
+              {/* Beyond max note */}
+              {tiers.length > 0 && (
+                <p className="text-sm text-text-secondary mt-2 italic">
+                  Beyond {tiers[tiers.length - 1].max_km} km — delivery not available
+                </p>
+              )}
+            </div>
+
+            {/* Free Delivery Above */}
+            <div>
+              <label className="label mb-2">Free Delivery Above</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary">₹</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  value={freeDeliveryAbove}
+                  onChange={(e) => setFreeDeliveryAbove(e.target.value)}
+                  className="input-field pl-8"
+                  placeholder="500"
+                />
+              </div>
+              <p className="text-sm text-text-secondary mt-1">
+                Waive delivery fee when order exceeds this amount. Set to 0 to never waive.
+              </p>
+            </div>
+
+            {/* Minimum Order for Delivery */}
+            <div>
+              <label className="label mb-2">Minimum Order for Delivery</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary">₹</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  value={minDeliveryOrder}
+                  onChange={(e) => setMinDeliveryOrder(e.target.value)}
+                  className="input-field pl-8"
+                  placeholder="150"
+                />
+              </div>
+              <p className="text-sm text-text-secondary mt-1">
+                Customers must order at least this amount for delivery. Set to 0 for no minimum.
+              </p>
+            </div>
+
+            {/* Preview */}
+            <div className="bg-accent/5 border border-accent/20 rounded-lg p-4 text-sm">
+              <p className="font-semibold text-text mb-2">Customer will see at checkout:</p>
+              <div className="space-y-1">
+                {tiers.map((tier, i) => (
+                  <p key={i} className="text-text-secondary">
+                    {tier.label}: <strong className="text-text">{formatCurrency(tier.fee)}</strong>
+                  </p>
+                ))}
+                {tiers.length > 0 && (
+                  <p className="text-error">
+                    Beyond {tiers[tiers.length - 1].max_km} km: Not available
+                  </p>
+                )}
+              </div>
+              {Number(freeDeliveryAbove) > 0 && (
+                <p className="text-success mt-2">
+                  Free delivery on orders above {formatCurrency(Number(freeDeliveryAbove))}
+                </p>
+              )}
+              {Number(minDeliveryOrder) > 0 && (
+                <p className="text-text-secondary mt-1">
+                  Minimum order: {formatCurrency(Number(minDeliveryOrder))}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        <Button onClick={handleSave} loading={saving} fullWidth>
+          Save Delivery Settings
+        </Button>
+      </div>
+    </Card>
   );
 };
 

@@ -49,9 +49,9 @@ export interface Restaurant {
   block_reason?: string;
   trial_ends_at?: string;
   delivery_enabled?: boolean;
-  delivery_fee?: number;
   free_delivery_above?: number;
   min_delivery_order?: number;
+  delivery_tiers?: { label: string; max_km: number; fee: number }[];
   created_at: string;
   updated_at: string;
 }
