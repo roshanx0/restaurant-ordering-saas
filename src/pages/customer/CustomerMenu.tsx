@@ -12,6 +12,7 @@ import {
   Globe,
   MapPin,
   Phone,
+  Clock,
 } from "lucide-react";
 import {
   Card,
@@ -243,67 +244,75 @@ const CustomerMenu: React.FC = () => {
       <div className="bg-white shadow-sm sticky top-0 z-40">
         <div className="max-w-screen-lg mx-auto px-4 py-3">
           {/* Top row: logo, name, cart, language */}
-          <div className="flex items-center gap-3">
-            {restaurant.logo_url ? (
-              <img
-                src={restaurant.logo_url}
-                alt={restaurant.name}
-                className="w-14 h-14 rounded-xl object-cover border border-gray-100 shadow-sm"
-              />
-            ) : (
-              <div className="w-14 h-14 rounded-xl bg-accent/10 flex items-center justify-center text-accent font-bold text-xl">
-                {restaurant.name.charAt(0)}
+          <div className="flex items-center justify-between">
+            {/* Left spacer for centering */}
+            <div className="w-20"></div>
+            {/* Center: logo + name */}
+            <div className="flex flex-col items-center gap-1.5">
+              {restaurant.logo_url ? (
+                <img
+                  src={restaurant.logo_url}
+                  alt={restaurant.name}
+                  className="w-14 h-14 rounded-xl object-cover border border-gray-100 shadow-sm"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-xl bg-accent/10 flex items-center justify-center text-accent font-bold text-xl">
+                  {restaurant.name.charAt(0)}
+                </div>
+              )}
+              <div className="text-center">
+                <h1 className="font-bold text-lg text-gray-800 truncate">
+                  {restaurant.name}
+                </h1>
+                {restaurant.restaurant_type && (
+                  <span className="inline-block text-[11px] px-2 py-0.5 bg-accent/10 text-accent rounded-full font-medium mt-0.5">
+                    {restaurant.restaurant_type}
+                  </span>
+                )}
               </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <h1 className="font-bold text-lg text-gray-800 truncate">
-                {restaurant.name}
-              </h1>
-              {restaurant.restaurant_type && (
-                <span className="inline-block text-[11px] px-2 py-0.5 bg-accent/10 text-accent rounded-full font-medium mt-0.5">
-                  {restaurant.restaurant_type}
-                </span>
-              )}
             </div>
-            <button
-              onClick={() => setShowCart(true)}
-              className="relative p-2 rounded-full hover:bg-gray-100 transition-colors"
-              aria-label={t('cart.title')}
-            >
-              <ShoppingCart className="w-6 h-6 text-gray-700" />
-              {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-accent text-white text-xs font-bold min-w-[20px] h-5 rounded-full flex items-center justify-center px-1">
-                  {cartCount}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => {
-                const newLang = i18n.language === 'en' ? 'zh' : 'en';
-                i18n.changeLanguage(newLang);
-                localStorage.setItem('language', newLang);
-              }}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-full hover:bg-gray-100 transition-colors text-gray-600 text-xs font-medium"
-              aria-label="Switch language"
-            >
-              <Globe className="w-4 h-4" />
-              {i18n.language === 'en' ? '中文' : 'EN'}
-            </button>
+            {/* Right: cart + language */}
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setShowCart(true)}
+                className="relative p-2 rounded-full hover:bg-gray-100 transition-colors"
+                aria-label={t('cart.title')}
+              >
+                <ShoppingCart className="w-6 h-6 text-gray-700" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-accent text-white text-xs font-bold min-w-[20px] h-5 rounded-full flex items-center justify-center px-1">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  const newLang = i18n.language === 'en' ? 'zh' : 'en';
+                  i18n.changeLanguage(newLang);
+                  localStorage.setItem('language', newLang);
+                }}
+                className="flex items-center gap-1 px-2 py-1.5 rounded-full hover:bg-gray-100 transition-colors text-gray-600 text-xs font-medium"
+                aria-label="Switch language"
+              >
+                <Globe className="w-4 h-4" />
+                {i18n.language === 'en' ? '中文' : 'EN'}
+              </button>
+            </div>
           </div>
 
           {/* Info row: address, phone, welcome message */}
-          {(restaurant.address || restaurant.phone || restaurant.welcome_message) && (
+          {(restaurant.address || restaurant.phone || restaurant.welcome_message || restaurant.working_hours) && (
             <div className="mt-2 pt-2 border-t border-gray-100">
               {restaurant.welcome_message && (
-                <p className="text-sm text-gray-600 italic mb-1.5">
+                <p className="text-sm text-gray-600 italic mb-1.5 text-center">
                   {restaurant.welcome_message}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-500">
                 {restaurant.address && (
                   <span className="flex items-center gap-1">
                     <MapPin className="w-3 h-3" />
-                    {restaurant.address}
+                    {restaurant.address}{restaurant.city ? `, ${restaurant.city}` : ''}
                   </span>
                 )}
                 {restaurant.phone && (
@@ -312,6 +321,24 @@ const CustomerMenu: React.FC = () => {
                     {restaurant.phone}
                   </a>
                 )}
+                {(() => {
+                  const wh = restaurant.working_hours;
+                  if (!wh || Object.keys(wh).length === 0) return null;
+                  const dayKey = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()];
+                  const today = wh[dayKey];
+                  if (!today) return null;
+                  return today.closed ? (
+                    <span className="flex items-center gap-1 text-error font-medium">
+                      <Clock className="w-3 h-3" />
+                      {t('menu.closedToday')}
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {today.open} – {today.close}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
           )}

@@ -8,7 +8,8 @@
         "popular": "🔥 热门",
         "noItems": "未找到菜品",
         "notAvailable": "暂不供应",
-        "add": "加入"
+        "add": "加入",
+        "closedToday": "今日休息"
     },
     "cart": {
         "title": "购物车",

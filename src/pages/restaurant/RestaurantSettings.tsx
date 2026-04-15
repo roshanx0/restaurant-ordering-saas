@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette, CheckCircle } from "lucide-react";
+import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette, CheckCircle, Clock } from "lucide-react";
 import { Card, Button, Loading, Alert } from "../../components/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "../../config/supabase";
@@ -80,10 +80,10 @@ const RestaurantSettings: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
+      <div className="text-center">
         <h2 className="text-2xl font-bold text-text mb-2">Settings</h2>
         <p className="text-text-secondary">
-          Manage your restaurant QR code and menu access
+          Manage your restaurant QR code, profile, and preferences
         </p>
       </div>
 
@@ -177,13 +177,15 @@ const RestaurantSettings: React.FC = () => {
       {/* Delivery Settings */}
       <DeliverySettings restaurant={restaurant} onUpdate={setRestaurant} />
 
+      {/* Working Hours */}
+      <WorkingHoursSettings restaurant={restaurant} onUpdate={setRestaurant} />
+
       {/* Additional Settings Placeholder */}
       <Card className="bg-bg-subtle">
         <h3 className="text-lg font-bold text-text mb-3">
           Additional Settings (Coming Soon)
         </h3>
         <ul className="space-y-2 text-text-secondary text-sm">
-          <li>• Set business hours and holidays</li>
           <li>• Configure tax rates and payment methods</li>
           <li>• Change password and security settings</li>
         </ul>
@@ -781,6 +783,135 @@ const DeliverySettings: React.FC<DeliverySettingsProps> = ({ restaurant, onUpdat
             {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Delivery Settings"}
           </Button>
         </div>
+      </div>
+    </Card>
+  );
+};
+
+// Working Hours Settings Component
+const DAYS = [
+  { key: "monday", label: "Monday" },
+  { key: "tuesday", label: "Tuesday" },
+  { key: "wednesday", label: "Wednesday" },
+  { key: "thursday", label: "Thursday" },
+  { key: "friday", label: "Friday" },
+  { key: "saturday", label: "Saturday" },
+  { key: "sunday", label: "Sunday" },
+];
+
+const DEFAULT_HOURS: Record<string, { open: string; close: string; closed: boolean }> = {
+  monday: { open: "09:00", close: "22:00", closed: false },
+  tuesday: { open: "09:00", close: "22:00", closed: false },
+  wednesday: { open: "09:00", close: "22:00", closed: false },
+  thursday: { open: "09:00", close: "22:00", closed: false },
+  friday: { open: "09:00", close: "23:00", closed: false },
+  saturday: { open: "10:00", close: "23:00", closed: false },
+  sunday: { open: "10:00", close: "21:00", closed: false },
+};
+
+interface WorkingHoursSettingsProps {
+  restaurant: Restaurant;
+  onUpdate: (r: Restaurant) => void;
+}
+
+const WorkingHoursSettings: React.FC<WorkingHoursSettingsProps> = ({ restaurant, onUpdate }) => {
+  const initial = restaurant.working_hours && Object.keys(restaurant.working_hours).length > 0
+    ? restaurant.working_hours
+    : DEFAULT_HOURS;
+  const [hours, setHours] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  const updateDay = (day: string, field: string, value: string | boolean) => {
+    setHours({
+      ...hours,
+      [day]: { ...hours[day], [field]: value },
+    });
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveSuccess(false);
+    setSaveError("");
+
+    const updated = await updateRestaurantSettings(restaurant.id, {
+      working_hours: hours,
+    });
+    setSaving(false);
+
+    if (updated) {
+      onUpdate(updated as Restaurant);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } else {
+      setSaveError("Failed to save working hours");
+    }
+  };
+
+  return (
+    <Card>
+      <div className="flex items-start space-x-2 mb-4">
+        <Clock className="w-6 h-6 text-accent" />
+        <div>
+          <h3 className="text-xl font-bold text-text">Working Hours</h3>
+          <p className="text-text-secondary text-sm">
+            Set your opening and closing times for each day
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-3 mt-4">
+        {DAYS.map(({ key, label }) => {
+          const day = hours[key];
+          return (
+            <div key={key} className="flex items-center gap-3 p-3 bg-bg-subtle rounded-lg">
+              <span className="w-24 font-medium text-text text-sm">{label}</span>
+              <button
+                type="button"
+                onClick={() => updateDay(key, "closed", !day.closed)}
+                className={`relative w-10 h-5 rounded-full transition-colors flex-shrink-0 ${!day.closed ? "bg-success" : "bg-border"
+                  }`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${!day.closed ? "translate-x-5" : "translate-x-0"
+                    }`}
+                />
+              </button>
+              {day.closed ? (
+                <span className="text-sm text-error font-medium">Closed</span>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="time"
+                    value={day.open}
+                    onChange={(e) => updateDay(key, "open", e.target.value)}
+                    className="input-field text-sm py-1 px-2 w-28"
+                  />
+                  <span className="text-text-secondary text-sm">to</span>
+                  <input
+                    type="time"
+                    value={day.close}
+                    onChange={(e) => updateDay(key, "close", e.target.value)}
+                    className="input-field text-sm py-1 px-2 w-28"
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex justify-center mt-4">
+        {saveError && <Alert type="error" message={saveError} />}
+        <Button
+          onClick={handleSave}
+          loading={saving}
+          icon={saveSuccess ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+          className={saveSuccess ? "!bg-success hover:!bg-success" : ""}
+        >
+          {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Working Hours"}
+        </Button>
       </div>
     </Card>
   );

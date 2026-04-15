@@ -54,6 +54,7 @@ export interface Restaurant {
   delivery_tiers?: { label: string; max_km: number; fee: number }[];
   welcome_message?: string;
   theme?: { preset: string };
+  working_hours?: Record<string, { open: string; close: string; closed: boolean }>;
   created_at: string;
   updated_at: string;
 }

@@ -8,7 +8,8 @@
         "popular": "🔥 Popular",
         "noItems": "No items found",
         "notAvailable": "Not Available",
-        "add": "ADD"
+        "add": "ADD",
+        "closedToday": "Closed Today"
     },
     "cart": {
         "title": "Your Cart",
