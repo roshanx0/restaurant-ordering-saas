@@ -29,6 +29,7 @@ const Menu: React.FC = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -59,7 +60,11 @@ const Menu: React.FC = () => {
   });
 
   const handleToggleAvailability = async (item: MenuItem) => {
-    await toggleMenuItemAvailability(item.id, !item.is_available);
+    setActionError("");
+    const success = await toggleMenuItemAvailability(item.id, !item.is_available);
+    if (!success) {
+      setActionError(`Failed to update availability for "${item.name}"`);
+    }
   };
 
   const handleEdit = (item: MenuItem) => {
@@ -101,6 +106,9 @@ const Menu: React.FC = () => {
           Live updates • Availability changes update customers in real-time
         </span>
       </div>
+
+      {/* Error Alert */}
+      {actionError && <Alert type="error" message={actionError} />}
 
       {/* Search and Filter */}
       <div className="flex flex-col sm:flex-row gap-3">

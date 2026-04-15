@@ -20,6 +20,7 @@ import Orders from "./Orders";
 import Menu from "./Menu";
 import Reports from "./Reports";
 import RestaurantSettings from "./RestaurantSettings";
+import { supabase } from "../../config/supabase";
 
 const RestaurantDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -42,7 +43,8 @@ const RestaurantDashboard: React.FC = () => {
     }
   }, [navigate]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     localStorage.removeItem("user");
     navigate("/login");
   };

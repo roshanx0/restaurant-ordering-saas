@@ -18,6 +18,7 @@ import DashboardHome from "./DashboardHome";
 import PendingRequests from "./PendingRequests";
 import AllRestaurants from "./AllRestaurants";
 import Analytics from "./Analytics";
+import { supabase } from "../../config/supabase";
 
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -33,7 +34,8 @@ const AdminDashboard: React.FC = () => {
     }
   }, [navigate]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     localStorage.removeItem("admin");
     navigate("/admin/login");
   };

@@ -31,7 +31,63 @@ const AdminLogin: React.FC = () => {
     setLoading(true);
 
     try {
-      // Hash password and use RPC function for admin login
+      // 1. Sign in with Supabase Auth to get a real session (enables auth.uid() for RLS)
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: formData.email.toLowerCase(),
+        password: formData.password,
+      });
+
+      if (authError) {
+        // If Supabase Auth user doesn't exist yet, fall back to RPC login
+        // and create the auth user for future logins
+        const passwordHash = await hashPassword(formData.password);
+        const { data: adminData, error: adminError } = await supabase.rpc(
+          "admin_login",
+          {
+            p_email: formData.email.toLowerCase(),
+            p_password_hash: passwordHash,
+          }
+        );
+
+        if (adminError || !adminData || adminData.length === 0) {
+          setError("Invalid email or password");
+          setLoading(false);
+          return;
+        }
+
+        // RPC login succeeded — create Supabase Auth user for this admin
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email: formData.email.toLowerCase(),
+          password: formData.password,
+        });
+
+        if (!signUpError && signUpData.user) {
+          // Link auth_id to admin_users record
+          await supabase.rpc("update_user_auth_id", {
+            p_user_email: formData.email.toLowerCase(),
+            p_auth_id: signUpData.user.id,
+          });
+          // Sign in again to establish the session
+          await supabase.auth.signInWithPassword({
+            email: formData.email.toLowerCase(),
+            password: formData.password,
+          });
+        }
+
+        const admin = adminData[0];
+        localStorage.setItem(
+          "admin",
+          JSON.stringify({
+            id: admin.id,
+            email: admin.email,
+            name: admin.name,
+          })
+        );
+        navigate("/admin");
+        return;
+      }
+
+      // 2. Supabase Auth succeeded — verify admin exists via RPC
       const passwordHash = await hashPassword(formData.password);
       const { data: adminData, error: adminError } = await supabase.rpc(
         "admin_login",
@@ -41,14 +97,8 @@ const AdminLogin: React.FC = () => {
         }
       );
 
-      if (adminError) {
-        console.error("Admin login RPC error:", adminError);
-        setError("Invalid email or password");
-        setLoading(false);
-        return;
-      }
-
-      if (!adminData || adminData.length === 0) {
+      if (adminError || !adminData || adminData.length === 0) {
+        await supabase.auth.signOut();
         setError("Invalid email or password");
         setLoading(false);
         return;
@@ -56,7 +106,15 @@ const AdminLogin: React.FC = () => {
 
       const admin = adminData[0];
 
-      // Login successful - store admin data
+      // Link auth_id if not already linked
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (authUser) {
+        await supabase.rpc("update_user_auth_id", {
+          p_user_email: formData.email.toLowerCase(),
+          p_auth_id: authUser.id,
+        });
+      }
+
       localStorage.setItem(
         "admin",
         JSON.stringify({
@@ -66,7 +124,6 @@ const AdminLogin: React.FC = () => {
         })
       );
 
-      // Redirect to admin dashboard
       navigate("/admin");
     } catch (err: any) {
       console.error("Admin login error:", err);

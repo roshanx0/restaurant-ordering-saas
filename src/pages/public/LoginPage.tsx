@@ -32,15 +32,96 @@ const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      // Use RPC function for restaurant login (bypasses RLS issues)
       const passwordHash = await hashPassword(formData.password);
-      console.log(
-        "Attempting login with:",
-        formData.email,
-        "hash:",
-        passwordHash.substring(0, 10) + "..."
-      );
 
+      // 1. Try Supabase Auth sign-in first (for users who already have auth accounts)
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: formData.email.toLowerCase(),
+        password: formData.password,
+      });
+
+      if (authError) {
+        // Supabase Auth user doesn't exist yet — fall back to RPC login
+        const { data: loginData, error: loginError } = await supabase.rpc(
+          "restaurant_login",
+          {
+            p_email: formData.email.toLowerCase(),
+            p_password_hash: passwordHash,
+          }
+        );
+
+        if (loginError) {
+          setError(`Login failed: ${loginError.message || "Unknown error"}`);
+          setLoading(false);
+          return;
+        }
+
+        if (!loginData || loginData.length === 0) {
+          // Check if registration is still pending
+          const { data: registrationData } = await supabase
+            .from("registration_requests")
+            .select("status")
+            .eq("email", formData.email.toLowerCase())
+            .single();
+
+          if (registrationData && registrationData.status === "pending") {
+            setError("pending");
+            setLoading(false);
+            return;
+          }
+
+          setError("Invalid email or password");
+          setLoading(false);
+          return;
+        }
+
+        // RPC login succeeded — create Supabase Auth user for this restaurant owner
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email: formData.email.toLowerCase(),
+          password: formData.password,
+        });
+
+        console.log("SignUp result:", { user: signUpData?.user?.id, error: signUpError?.message });
+
+        if (!signUpError && signUpData.user) {
+          // Link auth_id to users record
+          const { error: linkError } = await supabase.rpc("update_user_auth_id", {
+            p_user_email: formData.email.toLowerCase(),
+            p_auth_id: signUpData.user.id,
+          });
+          console.log("Link auth_id result:", { error: linkError?.message });
+
+          // Sign in to establish the session
+          const { error: reSignInError } = await supabase.auth.signInWithPassword({
+            email: formData.email.toLowerCase(),
+            password: formData.password,
+          });
+          console.log("Re-signIn result:", { error: reSignInError?.message });
+        } else {
+          console.warn("SignUp failed or user not confirmed. auth.uid() will be NULL. Check Supabase Auth > Settings > disable 'Confirm email'");
+        }
+
+        const userData = loginData[0];
+        localStorage.setItem(
+          "user",
+          JSON.stringify({
+            id: userData.id,
+            email: userData.email,
+            role: userData.role,
+            restaurant_id: userData.restaurant_id,
+            restaurant: {
+              name: userData.restaurant_name,
+              slug: userData.restaurant_slug,
+              is_active: userData.restaurant_is_active,
+            },
+            temp_password: userData.temp_password,
+          })
+        );
+        navigate("/restaurant");
+        return;
+      }
+
+      // 2. Supabase Auth succeeded — verify user via RPC
       const { data: loginData, error: loginError } = await supabase.rpc(
         "restaurant_login",
         {
@@ -49,23 +130,8 @@ const LoginPage: React.FC = () => {
         }
       );
 
-      console.log("Login response:", { data: loginData, error: loginError });
-
-      if (loginError) {
-        console.error("Login RPC error:", loginError);
-        // Show detailed error message
-        setError(
-          `Login failed: ${
-            loginError.message ||
-            "Please ensure the restaurant_login function exists in your database"
-          }`
-        );
-        setLoading(false);
-        return;
-      }
-
-      if (!loginData || loginData.length === 0) {
-        // Check if registration is still pending
+      if (loginError || !loginData || loginData.length === 0) {
+        // Check pending registration
         const { data: registrationData } = await supabase
           .from("registration_requests")
           .select("status")
@@ -78,6 +144,7 @@ const LoginPage: React.FC = () => {
           return;
         }
 
+        await supabase.auth.signOut();
         setError("Invalid email or password");
         setLoading(false);
         return;
@@ -85,14 +152,14 @@ const LoginPage: React.FC = () => {
 
       const userData = loginData[0];
 
-      // Check if restaurant is active
-      // if (!userData.restaurant_is_active) {
-      //   setError(
-      //     "Your restaurant account has been deactivated. Please contact support."
-      //   );
-      //   setLoading(false);
-      //   return;
-      // }
+      // Link auth_id if not already linked
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (authUser) {
+        await supabase.rpc("update_user_auth_id", {
+          p_user_email: formData.email.toLowerCase(),
+          p_auth_id: authUser.id,
+        });
+      }
 
       // Login successful - store user data in localStorage
       localStorage.setItem(
