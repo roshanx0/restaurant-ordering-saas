@@ -376,9 +376,10 @@ const CustomerMenu: React.FC = () => {
                                   ? handleItemClick(item)
                                   : handleAddSimple(item)
                               }
-                              className="px-5 py-1.5 border-2 border-accent text-accent font-bold text-xs rounded-md hover:shadow-md transition-shadow"
+                              className="px-5 py-1.5 border-2 border-accent text-accent font-bold text-xs rounded-md hover:shadow-md transition-shadow flex items-center gap-1"
                             >
                               {t('menu.add')}
+                              <ShoppingCart className="w-3.5 h-3.5" />
                             </button>
                           ) : (
                             <div className="flex items-center bg-accent text-white rounded-md">
