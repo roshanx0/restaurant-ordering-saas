@@ -106,9 +106,10 @@ const Reports: React.FC = () => {
         .slice(-14); // Last 14 days
 
       // Order type distribution
+      const typeLabels: Record<string, string> = {qr: 'Dine In', counter: 'Takeaway', phone: 'Phone Order', table: 'Table Order', pickup: 'Pickup', delivery: 'Delivery'};
       const typeCounts: Record<string, number> = {};
       orders?.forEach((order) => {
-        const type = order.order_type || "unknown";
+        const type = typeLabels[order.order_type] || order.order_type || "unknown";
         typeCounts[type] = (typeCounts[type] || 0) + 1;
       });
 

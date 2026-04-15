@@ -190,6 +190,25 @@ export const createMenuCategory = async (
   return data;
 };
 
+// Update restaurant settings
+export const updateRestaurantSettings = async (
+  restaurantId: string,
+  settings: Record<string, unknown>
+) => {
+  const { data, error } = await supabase
+    .from("restaurants")
+    .update({ ...settings, updated_at: new Date().toISOString() })
+    .eq("id", restaurantId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error updating restaurant settings:", error);
+    return null;
+  }
+  return data;
+};
+
 // Create order (manual or from customer)
 export const createOrder = async (order: Partial<Order>) => {
   const { data, error } = await supabase

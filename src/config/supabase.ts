@@ -48,6 +48,10 @@ export interface Restaurant {
   internal_notes?: string;
   block_reason?: string;
   trial_ends_at?: string;
+  delivery_enabled?: boolean;
+  delivery_fee?: number;
+  free_delivery_above?: number;
+  min_delivery_order?: number;
   created_at: string;
   updated_at: string;
 }
@@ -91,10 +95,13 @@ export interface Order {
   id: string;
   restaurant_id: string;
   order_number: string;
-  order_type: "qr" | "counter" | "phone" | "table";
+  order_type: "qr" | "counter" | "phone" | "table" | "pickup" | "delivery";
   table_number?: string;
   customer_name?: string;
   customer_phone?: string;
+  delivery_address?: string;
+  delivery_fee?: number;
+  estimated_pickup_time?: string;
   items: OrderItem[];
   subtotal: number;
   tax: number;

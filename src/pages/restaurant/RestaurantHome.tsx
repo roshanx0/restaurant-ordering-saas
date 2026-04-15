@@ -139,7 +139,7 @@ const RestaurantHome: React.FC = () => {
                     Order #{order.order_number}
                   </p>
                   <p className="text-sm text-text-secondary">
-                    {order.order_type} • {order.items?.length || 0} items
+                    {({qr: 'Dine In', counter: 'Takeaway', phone: 'Phone', table: 'Table', pickup: 'Pickup', delivery: 'Delivery'}[order.order_type] || order.order_type)} • {order.items?.length || 0} items
                   </p>
                 </div>
                 <div className="text-right">

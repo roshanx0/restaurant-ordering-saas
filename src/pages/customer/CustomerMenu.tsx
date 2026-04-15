@@ -679,19 +679,22 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 }) => {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [orderType, setOrderType] = useState<"table" | "takeaway">("table");
+  const [orderType, setOrderType] = useState<"table" | "takeaway" | "pickup" | "delivery">("table");
   const [tableNumber, setTableNumber] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [estimatedPickupTime, setEstimatedPickupTime] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
+  const deliveryFee = orderType === "delivery" ? 40 : 0; // ₹40 delivery fee
   const subtotal = cart.reduce(
     (sum, item) => sum + item.itemTotal * item.quantity,
     0
   );
-  const tax = subtotal * 0.05; // 5% tax
-  const total = subtotal + tax;
+  const tax = subtotal * 0.13; // 13% tax in Ontario
+  const total = subtotal + tax + deliveryFee;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -712,14 +715,27 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
+    if (orderType === "delivery" && !deliveryAddress.trim()) {
+      setError("Please enter delivery address");
+      return;
+    }
+
     setLoading(true);
+
+    const orderTypeMap: Record<string, string> = {
+      table: "qr",
+      takeaway: "counter",
+      pickup: "pickup",
+      delivery: "delivery",
+    };
 
     const orderData = {
       restaurant_id: restaurantId,
-      order_type: (orderType === "table" ? "qr" : "counter") as
-        | "qr"
-        | "counter",
+      order_type: orderTypeMap[orderType] as "qr" | "counter" | "pickup" | "delivery",
       table_number: orderType === "table" ? tableNumber : undefined,
+      delivery_address: orderType === "delivery" ? deliveryAddress : undefined,
+      delivery_fee: deliveryFee,
+      estimated_pickup_time: orderType === "pickup" && estimatedPickupTime ? estimatedPickupTime : undefined,
       customer_name: customerName,
       customer_phone: customerPhone,
       items: cart.map((item) => ({
@@ -756,6 +772,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setCustomerName("");
     setCustomerPhone("");
     setTableNumber("");
+    setDeliveryAddress("");
+    setEstimatedPickupTime("");
     setNotes("");
     setOrderType("table");
     setSuccess(false);
@@ -799,7 +817,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   : "border-border hover:border-accent/50"
               }`}
             >
-              Dine In (Table)
+              🍽️ Dine In
             </button>
             <button
               type="button"
@@ -810,12 +828,34 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   : "border-border hover:border-accent/50"
               }`}
             >
-              Takeaway / Parcel
+              🥡 Takeaway
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrderType("pickup")}
+              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${
+                orderType === "pickup"
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border hover:border-accent/50"
+              }`}
+            >
+              🏪 Pickup
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrderType("delivery")}
+              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${
+                orderType === "delivery"
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border hover:border-accent/50"
+              }`}
+            >
+              🚗 Delivery
             </button>
           </div>
         </div>
 
-        {/* Table Number (only for table orders) */}
+        {/* Table Number (only for dine-in) */}
         {orderType === "table" && (
           <Input
             label="Table Number"
@@ -824,6 +864,34 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
             placeholder="Enter your table number"
             required
           />
+        )}
+
+        {/* Estimated Pickup Time (only for pickup) */}
+        {orderType === "pickup" && (
+          <div>
+            <label className="label mb-2">Preferred Pickup Time (Optional)</label>
+            <input
+              type="time"
+              value={estimatedPickupTime}
+              onChange={(e) => setEstimatedPickupTime(e.target.value)}
+              className="input-field"
+            />
+            <p className="text-sm text-text-secondary mt-1">Leave empty for ASAP</p>
+          </div>
+        )}
+
+        {/* Delivery Address (only for delivery) */}
+        {orderType === "delivery" && (
+          <div>
+            <Input
+              label="Delivery Address"
+              value={deliveryAddress}
+              onChange={(e) => setDeliveryAddress(e.target.value)}
+              placeholder="Enter full delivery address"
+              required
+            />
+            <p className="text-sm text-accent mt-1">Delivery fee: {formatCurrency(deliveryFee)}</p>
+          </div>
         )}
 
         {/* Customer Details */}
@@ -880,6 +948,12 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <span>Tax (5%)</span>
               <span>{formatCurrency(tax)}</span>
             </div>
+            {deliveryFee > 0 && (
+              <div className="flex justify-between text-text-secondary">
+                <span>Delivery Fee</span>
+                <span>{formatCurrency(deliveryFee)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">
               <span>Total</span>
               <span>{formatCurrency(total)}</span>

@@ -7,6 +7,7 @@ import {
   Phone,
   User,
   MessageSquare,
+  MapPin,
 } from "lucide-react";
 import {
   Card,
@@ -23,6 +24,17 @@ import {
 } from "../../services/restaurantService";
 import type { Order } from "../../config/supabase";
 import { formatDateTime, formatCurrency, playSound } from "../../utils/helpers";
+
+const ORDER_TYPE_LABELS: Record<string, string> = {
+  qr: "Dine In",
+  counter: "Takeaway",
+  phone: "Phone Order",
+  table: "Table Order",
+  pickup: "Pickup",
+  delivery: "Delivery",
+};
+
+const getOrderTypeLabel = (type: string) => ORDER_TYPE_LABELS[type] || type;
 
 const Orders: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -197,11 +209,22 @@ const Orders: React.FC = () => {
                     <div className="flex items-center space-x-2 text-text-secondary">
                       <Package className="w-4 h-4" />
                       <span>
-                        {order.order_type} •{" "}
-                        {order.table_number && `Table ${order.table_number}`}
-                        {!order.table_number && "Takeaway"}
+                        {getOrderTypeLabel(order.order_type)}
+                        {order.table_number && ` • Table ${order.table_number}`}
                       </span>
                     </div>
+                    {order.delivery_address && (
+                      <div className="flex items-center space-x-2 text-text-secondary">
+                        <MapPin className="w-4 h-4" />
+                        <span className="truncate">{order.delivery_address}</span>
+                      </div>
+                    )}
+                    {order.estimated_pickup_time && (
+                      <div className="flex items-center space-x-2 text-text-secondary">
+                        <Clock className="w-4 h-4" />
+                        <span>Pickup at {order.estimated_pickup_time}</span>
+                      </div>
+                    )}
                     {order.customer_phone && (
                       <div className="flex items-center space-x-2 text-text-secondary">
                         <Phone className="w-4 h-4" />
@@ -391,12 +414,24 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             )}
             <p className="text-text-secondary">
               <strong className="text-text">Order Type:</strong>{" "}
-              {order.order_type}
+              {getOrderTypeLabel(order.order_type)}
             </p>
             {order.table_number && (
               <p className="text-text-secondary">
                 <strong className="text-text">Table:</strong>{" "}
                 {order.table_number}
+              </p>
+            )}
+            {order.delivery_address && (
+              <p className="text-text-secondary">
+                <strong className="text-text">Delivery Address:</strong>{" "}
+                {order.delivery_address}
+              </p>
+            )}
+            {order.estimated_pickup_time && (
+              <p className="text-text-secondary">
+                <strong className="text-text">Pickup Time:</strong>{" "}
+                {order.estimated_pickup_time}
               </p>
             )}
           </div>
@@ -449,6 +484,12 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             <span>Tax</span>
             <span>{formatCurrency(Number(order.tax))}</span>
           </div>
+          {Number(order.delivery_fee) > 0 && (
+            <div className="flex justify-between text-text-secondary">
+              <span>Delivery Fee</span>
+              <span>{formatCurrency(Number(order.delivery_fee))}</span>
+            </div>
+          )}
           {Number(order.discount) > 0 && (
             <div className="flex justify-between text-success">
               <span>Discount</span>
