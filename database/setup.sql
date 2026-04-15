@@ -418,6 +418,9 @@ CREATE POLICY "Public can view available menu items" ON menu_items FOR SELECT US
 CREATE POLICY "Public can view active restaurants" ON restaurants FOR SELECT USING (is_active = TRUE AND status = 'active');
 CREATE POLICY "Public can create orders" ON orders FOR INSERT WITH CHECK (TRUE);
 
+-- user can register for a new restaurant
+CREATE POLICY "Users can insert their own registration request" ON registration_requests FOR INSERT TO anon WITH CHECK (TRUE);
+
 -- Restaurant policies (owners manage their data)
 CREATE POLICY "Restaurant owners can view their restaurant" ON restaurants FOR SELECT USING (auth.uid()::text IN (SELECT id::text FROM users WHERE restaurant_id = restaurants.id));
 CREATE POLICY "Restaurant owners can update their restaurant" ON restaurants FOR UPDATE USING (auth.uid()::text IN (SELECT id::text FROM users WHERE restaurant_id = restaurants.id));
