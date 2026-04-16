@@ -213,10 +213,7 @@ export const updateRestaurantSettings = async (
 // Create order (manual or from customer)
 export const createOrder = async (order: Partial<Order>) => {
   const { data, error } = await supabase
-    .from("orders")
-    .insert([order])
-    .select()
-    .single();
+    .rpc("public_create_order", { p_order: order });
 
   return { data, error };
 };

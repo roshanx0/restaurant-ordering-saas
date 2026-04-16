@@ -13,7 +13,13 @@ import {
   MapPin,
   Phone,
   Clock,
+  CreditCard,
+  Banknote,
+  Wallet,
+  ArrowLeft,
+  Lock,
 } from "lucide-react";
+import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import {
   Card,
   Button,
@@ -27,6 +33,8 @@ import {
   createOrder,
   getMenuCategories,
 } from "../../services/restaurantService";
+import { createPaymentIntent } from "../../services/paymentService";
+import { stripePromise } from "../../config/stripe";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency, isValidPhone, getTranslatedField } from "../../utils/helpers";
 import { supabase } from "../../config/supabase";
@@ -772,6 +780,9 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [step, setStep] = useState<"details" | "payment" | "card">("details");
+  const [paymentMethod, setPaymentMethod] = useState<string>("");
+  const [clientSecret, setClientSecret] = useState<string>("");
 
   const deliveryEnabled = restaurant?.delivery_enabled ?? false;
   const deliveryTiers: { label: string; max_km: number; fee: number }[] = restaurant?.delivery_tiers ?? [];
@@ -790,7 +801,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const tax = subtotal * 0.13; // 13% tax in Ontario
   const total = subtotal + tax + deliveryFee;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleProceedToPayment = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
@@ -819,6 +830,44 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
+    setStep("payment");
+  };
+
+  const handleSubmit = async () => {
+    setError("");
+
+    if (!paymentMethod) {
+      setError(t('checkout.selectPayment'));
+      return;
+    }
+
+    // For card payment, go to Stripe card form step
+    if (paymentMethod === "card") {
+      setLoading(true);
+      try {
+        const { clientSecret: secret } = await createPaymentIntent({
+          amount: total,
+          currency: "cad",
+          restaurant_id: restaurantId,
+          customer_name: customerName,
+          customer_phone: customerPhone,
+        });
+        setClientSecret(secret);
+        setStep("card");
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : t('validation.orderFailed');
+        setError(message);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // For non-card methods, create order directly
+    await submitOrder("pending", "");
+  };
+
+  const submitOrder = async (paymentStatus: string, transactionId: string) => {
     setLoading(true);
 
     const orderTypeMap: Record<string, string> = {
@@ -851,6 +900,9 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       tax,
       total,
       customer_notes: notes,
+      payment_method: paymentMethod,
+      payment_status: paymentStatus,
+      payment_transaction_id: transactionId || undefined,
     };
 
     const { error: orderError } = await createOrder(orderData);
@@ -867,6 +919,10 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
   };
 
+  const handleCardPaymentSuccess = async (paymentIntentId: string) => {
+    await submitOrder("paid", paymentIntentId);
+  };
+
   const resetForm = () => {
     setCustomerName("");
     setCustomerPhone("");
@@ -877,6 +933,9 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setNotes("");
     setOrderType("table");
     setSuccess(false);
+    setStep("details");
+    setPaymentMethod("");
+    setClientSecret("");
   };
 
   if (success) {
@@ -898,201 +957,274 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     );
   }
 
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('checkout.title')} size="lg">
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {error && <Alert type="error" message={error} />}
+  const modalTitle = step === "details"
+    ? t('checkout.title')
+    : step === "payment"
+      ? t('checkout.paymentMethod')
+      : t('checkout.cardPayment');
 
-        {/* Order Type */}
-        <div>
-          <label className="label mb-3">{t('checkout.orderType')}</label>
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setOrderType("table")}
-              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "table"
-                ? "border-accent bg-accent/10 text-accent"
-                : "border-border hover:border-accent/50"
-                }`}
-            >
-              🍽️ {t('checkout.dineIn').replace('🍽️ ', '')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOrderType("takeaway")}
-              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "takeaway"
-                ? "border-accent bg-accent/10 text-accent"
-                : "border-border hover:border-accent/50"
-                }`}
-            >
-              🥡 {t('checkout.takeaway').replace('🥡 ', '')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOrderType("pickup")}
-              className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "pickup"
-                ? "border-accent bg-accent/10 text-accent"
-                : "border-border hover:border-accent/50"
-                }`}
-            >
-              🏪 {t('checkout.pickup').replace('🏪 ', '')}
-            </button>
-            {deliveryEnabled && (
+  return (
+    <Modal isOpen={isOpen} onClose={() => { setStep("details"); setClientSecret(""); onClose(); }} title={modalTitle} size="lg">
+      {step === "details" ? (
+        <form onSubmit={handleProceedToPayment} className="space-y-6">
+          {error && <Alert type="error" message={error} />}
+
+          {/* Order Type */}
+          <div>
+            <label className="label mb-3">{t('checkout.orderType')}</label>
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => setOrderType("delivery")}
-                className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "delivery"
+                onClick={() => setOrderType("table")}
+                className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "table"
                   ? "border-accent bg-accent/10 text-accent"
                   : "border-border hover:border-accent/50"
                   }`}
               >
-                🚗 {t('checkout.delivery').replace('🚗 ', '')}
+                🍽️ {t('checkout.dineIn').replace('🍽️ ', '')}
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => setOrderType("takeaway")}
+                className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "takeaway"
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border hover:border-accent/50"
+                  }`}
+              >
+                🥡 {t('checkout.takeaway').replace('🥡 ', '')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOrderType("pickup")}
+                className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "pickup"
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border hover:border-accent/50"
+                  }`}
+              >
+                🏪 {t('checkout.pickup').replace('🏪 ', '')}
+              </button>
+              {deliveryEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setOrderType("delivery")}
+                  className={`p-4 rounded-lg border-2 font-semibold transition-colors ${orderType === "delivery"
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-border hover:border-accent/50"
+                    }`}
+                >
+                  🚗 {t('checkout.delivery').replace('🚗 ', '')}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Table Number (only for dine-in) */}
-        {orderType === "table" && (
-          <Input
-            label={t('checkout.tableNumber')}
-            value={tableNumber}
-            onChange={(e) => setTableNumber(e.target.value)}
-            placeholder={t('checkout.tableNumberPlaceholder')}
-            required
-          />
-        )}
-
-        {/* Estimated Pickup Time (only for pickup) */}
-        {orderType === "pickup" && (
-          <div>
-            <label className="label mb-2">{t('checkout.pickupTime')}</label>
-            <input
-              type="time"
-              value={estimatedPickupTime}
-              onChange={(e) => setEstimatedPickupTime(e.target.value)}
-              className="input-field"
-            />
-            <p className="text-sm text-text-secondary mt-1">{t('checkout.pickupTimeHint')}</p>
-          </div>
-        )}
-
-        {/* Delivery Address & Zone (only for delivery) */}
-        {orderType === "delivery" && (
-          <div className="space-y-3">
-            {/* Distance Zone Selector */}
-            {deliveryTiers.length > 0 && (
-              <div>
-                <label className="label mb-2">{t('checkout.howFar')}</label>
-                <div className="space-y-2">
-                  {deliveryTiers.map((tier, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      onClick={() => setSelectedTierIndex(index)}
-                      className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedTierIndex === index
-                        ? "border-accent bg-accent/10"
-                        : "border-border hover:border-accent/50"
-                        }`}
-                    >
-                      <span className={`font-medium ${selectedTierIndex === index ? "text-accent" : "text-text"}`}>
-                        {tier.label}
-                      </span>
-                      <span className={`font-semibold ${selectedTierIndex === index ? "text-accent" : "text-text-secondary"}`}>
-                        {freeDeliveryAbove > 0 && subtotal >= freeDeliveryAbove
-                          ? t('checkout.free')
-                          : formatCurrency(tier.fee)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
+          {/* Table Number (only for dine-in) */}
+          {orderType === "table" && (
             <Input
-              label={t('checkout.deliveryAddress')}
-              value={deliveryAddress}
-              onChange={(e) => setDeliveryAddress(e.target.value)}
-              placeholder={t('checkout.deliveryAddressPlaceholder')}
+              label={t('checkout.tableNumber')}
+              value={tableNumber}
+              onChange={(e) => setTableNumber(e.target.value)}
+              placeholder={t('checkout.tableNumberPlaceholder')}
               required
             />
+          )}
 
-            <div className="text-sm space-y-1">
-              {freeDeliveryAbove > 0 && deliveryFee > 0 && (
-                <p className="text-text-secondary">
-                  {t('checkout.freeDeliveryAbove', { amount: formatCurrency(freeDeliveryAbove) })}
-                  {' '}{t('checkout.needMore', { amount: formatCurrency(freeDeliveryAbove - subtotal) })}
-                </p>
+          {/* Estimated Pickup Time (only for pickup) */}
+          {orderType === "pickup" && (
+            <div>
+              <label className="label mb-2">{t('checkout.pickupTime')}</label>
+              <input
+                type="time"
+                value={estimatedPickupTime}
+                onChange={(e) => setEstimatedPickupTime(e.target.value)}
+                className="input-field"
+              />
+              <p className="text-sm text-text-secondary mt-1">{t('checkout.pickupTimeHint')}</p>
+            </div>
+          )}
+
+          {/* Delivery Address & Zone (only for delivery) */}
+          {orderType === "delivery" && (
+            <div className="space-y-3">
+              {/* Distance Zone Selector */}
+              {deliveryTiers.length > 0 && (
+                <div>
+                  <label className="label mb-2">{t('checkout.howFar')}</label>
+                  <div className="space-y-2">
+                    {deliveryTiers.map((tier, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => setSelectedTierIndex(index)}
+                        className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedTierIndex === index
+                          ? "border-accent bg-accent/10"
+                          : "border-border hover:border-accent/50"
+                          }`}
+                      >
+                        <span className={`font-medium ${selectedTierIndex === index ? "text-accent" : "text-text"}`}>
+                          {tier.label}
+                        </span>
+                        <span className={`font-semibold ${selectedTierIndex === index ? "text-accent" : "text-text-secondary"}`}>
+                          {freeDeliveryAbove > 0 && subtotal >= freeDeliveryAbove
+                            ? t('checkout.free')
+                            : formatCurrency(tier.fee)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
-              {freeDeliveryAbove > 0 && deliveryFee === 0 && orderType === "delivery" && (
-                <p className="text-success font-medium">{t('checkout.freeDelivery')}</p>
+
+              <Input
+                label={t('checkout.deliveryAddress')}
+                value={deliveryAddress}
+                onChange={(e) => setDeliveryAddress(e.target.value)}
+                placeholder={t('checkout.deliveryAddressPlaceholder')}
+                required
+              />
+
+              <div className="text-sm space-y-1">
+                {freeDeliveryAbove > 0 && deliveryFee > 0 && (
+                  <p className="text-text-secondary">
+                    {t('checkout.freeDeliveryAbove', { amount: formatCurrency(freeDeliveryAbove) })}
+                    {' '}{t('checkout.needMore', { amount: formatCurrency(freeDeliveryAbove - subtotal) })}
+                  </p>
+                )}
+                {freeDeliveryAbove > 0 && deliveryFee === 0 && orderType === "delivery" && (
+                  <p className="text-success font-medium">{t('checkout.freeDelivery')}</p>
+                )}
+                {minDeliveryOrder > 0 && subtotal < minDeliveryOrder && (
+                  <p className="text-error">
+                    {t('checkout.minDeliveryOrder', { amount: formatCurrency(minDeliveryOrder) })}
+                    {' '}{t('checkout.needMore', { amount: formatCurrency(minDeliveryOrder - subtotal) })}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Customer Details */}
+          <Input
+            label={t('checkout.yourName')}
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            placeholder={t('checkout.yourNamePlaceholder')}
+            required
+          />
+
+          <Input
+            label={t('checkout.phoneNumber')}
+            type="tel"
+            value={customerPhone}
+            onChange={(e) => setCustomerPhone(e.target.value)}
+            placeholder={t('checkout.phonePlaceholder')}
+            required
+            helperText={t('checkout.phoneHelper')}
+          />
+
+          {/* Special Instructions */}
+          <div>
+            <label className="label mb-2">{t('checkout.specialInstructions')}</label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={t('checkout.specialInstructionsPlaceholder')}
+              rows={3}
+              className="input-field"
+            />
+          </div>
+
+          {/* Order Summary */}
+          <div className="bg-bg-subtle rounded-lg p-4 space-y-2">
+            <h4 className="font-semibold text-text mb-3">{t('checkout.orderSummary')}</h4>
+            {cart.map((item, index) => (
+              <div key={index} className="flex justify-between text-sm">
+                <span className="text-text-secondary">
+                  {item.quantity}x {getTranslatedField(item, 'name', i18n.language)}
+                  {item.selectedSize && ` (${item.selectedSize.name})`}
+                </span>
+                <span className="text-text">
+                  {formatCurrency(item.itemTotal * item.quantity)}
+                </span>
+              </div>
+            ))}
+            <div className="border-t border-border pt-2 mt-2 space-y-1">
+              <div className="flex justify-between text-text-secondary">
+                <span>{t('checkout.subtotal')}</span>
+                <span>{formatCurrency(subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-text-secondary">
+                <span>{t('checkout.tax')}</span>
+                <span>{formatCurrency(tax)}</span>
+              </div>
+              {deliveryFee > 0 && (
+                <div className="flex justify-between text-text-secondary">
+                  <span>{t('checkout.deliveryFee')}</span>
+                  <span>{formatCurrency(deliveryFee)}</span>
+                </div>
               )}
-              {minDeliveryOrder > 0 && subtotal < minDeliveryOrder && (
-                <p className="text-error">
-                  {t('checkout.minDeliveryOrder', { amount: formatCurrency(minDeliveryOrder) })}
-                  {' '}{t('checkout.needMore', { amount: formatCurrency(minDeliveryOrder - subtotal) })}
-                </p>
-              )}
+              <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">
+                <span>{t('checkout.total')}</span>
+                <span>{formatCurrency(total)}</span>
+              </div>
             </div>
           </div>
-        )}
 
-        {/* Customer Details */}
-        <Input
-          label={t('checkout.yourName')}
-          value={customerName}
-          onChange={(e) => setCustomerName(e.target.value)}
-          placeholder={t('checkout.yourNamePlaceholder')}
-          required
-        />
+          {/* Actions */}
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" onClick={onClose} fullWidth>
+              {t('checkout.cancel')}
+            </Button>
+            <Button type="submit" fullWidth>
+              {t('checkout.placeOrder')}
+            </Button>
+          </div>
+        </form>
+      ) : step === "payment" ? (
+        <div className="space-y-6">
+          {error && <Alert type="error" message={error} />}
 
-        <Input
-          label={t('checkout.phoneNumber')}
-          type="tel"
-          value={customerPhone}
-          onChange={(e) => setCustomerPhone(e.target.value)}
-          placeholder={t('checkout.phonePlaceholder')}
-          required
-          helperText={t('checkout.phoneHelper')}
-        />
+          {/* Payment Methods */}
+          <div className="space-y-3">
+            {[
+              { id: "cash", icon: Banknote, label: t('checkout.cash'), desc: t('checkout.cashDesc') },
+              { id: "card", icon: CreditCard, label: t('checkout.card'), desc: t('checkout.cardDesc') },
+              { id: "etransfer", icon: Wallet, label: t('checkout.etransfer'), desc: t('checkout.etransferDesc') },
+              { id: "wechatpay", icon: Wallet, label: t('checkout.wechatpay'), desc: t('checkout.wechatpayDesc') },
+            ].map((method) => (
+              <button
+                key={method.id}
+                type="button"
+                onClick={() => setPaymentMethod(method.id)}
+                className={`w-full flex items-center gap-4 p-4 rounded-lg border-2 transition-colors text-left ${paymentMethod === method.id
+                  ? "border-accent bg-accent/10"
+                  : "border-border hover:border-accent/50"
+                  }`}
+              >
+                <method.icon className={`w-6 h-6 flex-shrink-0 ${paymentMethod === method.id ? "text-accent" : "text-text-secondary"}`} />
+                <div>
+                  <p className={`font-semibold ${paymentMethod === method.id ? "text-accent" : "text-text"}`}>
+                    {method.label}
+                  </p>
+                  <p className="text-xs text-text-secondary">{method.desc}</p>
+                </div>
+              </button>
+            ))}
+          </div>
 
-        {/* Special Instructions */}
-        <div>
-          <label className="label mb-2">{t('checkout.specialInstructions')}</label>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={t('checkout.specialInstructionsPlaceholder')}
-            rows={3}
-            className="input-field"
-          />
-        </div>
-
-        {/* Order Summary */}
-        <div className="bg-bg-subtle rounded-lg p-4 space-y-2">
-          <h4 className="font-semibold text-text mb-3">{t('checkout.orderSummary')}</h4>
-          {cart.map((item, index) => (
-            <div key={index} className="flex justify-between text-sm">
-              <span className="text-text-secondary">
-                {item.quantity}x {getTranslatedField(item, 'name', i18n.language)}
-                {item.selectedSize && ` (${item.selectedSize.name})`}
-              </span>
-              <span className="text-text">
-                {formatCurrency(item.itemTotal * item.quantity)}
-              </span>
-            </div>
-          ))}
-          <div className="border-t border-border pt-2 mt-2 space-y-1">
-            <div className="flex justify-between text-text-secondary">
+          {/* Payment Summary */}
+          <div className="bg-bg-subtle rounded-lg p-4 space-y-2">
+            <h4 className="font-semibold text-text mb-2">{t('checkout.paymentSummary')}</h4>
+            <div className="flex justify-between text-text-secondary text-sm">
               <span>{t('checkout.subtotal')}</span>
               <span>{formatCurrency(subtotal)}</span>
             </div>
-            <div className="flex justify-between text-text-secondary">
+            <div className="flex justify-between text-text-secondary text-sm">
               <span>{t('checkout.tax')}</span>
               <span>{formatCurrency(tax)}</span>
             </div>
             {deliveryFee > 0 && (
-              <div className="flex justify-between text-text-secondary">
+              <div className="flex justify-between text-text-secondary text-sm">
                 <span>{t('checkout.deliveryFee')}</span>
                 <span>{formatCurrency(deliveryFee)}</span>
               </div>
@@ -1102,19 +1234,123 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <span>{formatCurrency(total)}</span>
             </div>
           </div>
-        </div>
 
-        {/* Actions */}
-        <div className="flex gap-3">
-          <Button type="button" variant="outline" onClick={onClose} fullWidth>
-            {t('checkout.cancel')}
-          </Button>
-          <Button type="submit" loading={loading} fullWidth>
-            {t('checkout.placeOrder')}
-          </Button>
+          {/* Actions */}
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" onClick={() => { setStep("details"); setError(""); }} fullWidth>
+              <ArrowLeft className="w-4 h-4 mr-1" />
+              {t('checkout.backToOrder')}
+            </Button>
+            <Button onClick={handleSubmit} loading={loading} fullWidth>
+              {t('checkout.payNow')}
+            </Button>
+          </div>
         </div>
-      </form>
+      ) : (
+        /* Card Payment Step */
+        <div className="space-y-6">
+          {clientSecret && stripePromise ? (
+            <Elements stripe={stripePromise} options={{ clientSecret, appearance: { theme: "stripe" } }}>
+              <StripeCardForm
+                total={total}
+                onSuccess={handleCardPaymentSuccess}
+                onBack={() => { setStep("payment"); setClientSecret(""); }}
+              />
+            </Elements>
+          ) : (
+            <Loading text={t('checkout.preparingPayment')} />
+          )}
+        </div>
+      )}
     </Modal>
+  );
+};
+
+// Stripe Card Payment Form Component
+interface StripeCardFormProps {
+  total: number;
+  onSuccess: (paymentIntentId: string) => void;
+  onBack: () => void;
+}
+
+const StripeCardForm: React.FC<StripeCardFormProps> = ({ total, onSuccess, onBack }) => {
+  const { t } = useTranslation();
+  const stripe = useStripe();
+  const elements = useElements();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  const handlePayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stripe || !elements || submitted) return;
+
+    setLoading(true);
+    setSubmitted(true);
+    setError("");
+
+    const { error: submitError } = await elements.submit();
+    if (submitError) {
+      setError(submitError.message || t('checkout.paymentFailed'));
+      setLoading(false);
+      setSubmitted(false);
+      return;
+    }
+
+    const { error: confirmError, paymentIntent } = await stripe.confirmPayment({
+      elements,
+      redirect: "if_required",
+    });
+
+    setLoading(false);
+
+    if (confirmError) {
+      // If payment already succeeded (e.g. double-confirm), treat as success
+      const alreadySucceeded = (confirmError as any).payment_intent?.status === "succeeded";
+      if (alreadySucceeded) {
+        onSuccess((confirmError as any).payment_intent.id);
+      } else {
+        setError(confirmError.message || t('checkout.paymentFailed'));
+        setSubmitted(false);
+      }
+    } else if (paymentIntent && paymentIntent.status === "succeeded") {
+      onSuccess(paymentIntent.id);
+    } else {
+      setError(t('checkout.paymentFailed'));
+      setSubmitted(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handlePayment} className="space-y-6">
+      {error && <Alert type="error" message={error} />}
+
+      <div className="bg-bg-subtle rounded-lg p-4">
+        <div className="flex items-center gap-2 mb-4">
+          <Lock className="w-4 h-4 text-text-secondary" />
+          <span className="text-sm text-text-secondary">{t('checkout.securePayment')}</span>
+        </div>
+        <PaymentElement />
+      </div>
+
+      <div className="bg-bg-subtle rounded-lg p-4">
+        <div className="flex justify-between text-xl font-bold text-text">
+          <span>{t('checkout.total')}</span>
+          <span>{formatCurrency(total)}</span>
+        </div>
+      </div>
+
+      <div className="flex gap-3">
+        <Button type="button" variant="outline" onClick={onBack} fullWidth>
+          <ArrowLeft className="w-4 h-4 mr-1" />
+          {t('checkout.backToOrder')}
+        </Button>
+        <Button type="submit" loading={loading} disabled={!stripe || submitted} fullWidth>
+          <Lock className="w-4 h-4 mr-1" />
+          {t('checkout.payAmount', { amount: formatCurrency(total) })}
+        </Button>
+      </div>
+    </form>
   );
 };
 

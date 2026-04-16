@@ -430,6 +430,46 @@ GRANT EXECUTE ON FUNCTION admin_toggle_restaurant_status TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION admin_reject_request TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION update_user_auth_id TO anon, authenticated;
 
+-- Public Order Creation (bypasses RLS for anonymous customers)
+CREATE OR REPLACE FUNCTION public_create_order(p_order JSONB)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  INSERT INTO orders (
+    restaurant_id, order_type, table_number, delivery_address, delivery_fee,
+    estimated_pickup_time, customer_name, customer_phone, items,
+    subtotal, tax, total, customer_notes, payment_method,
+    payment_status, payment_transaction_id
+  ) VALUES (
+    (p_order->>'restaurant_id')::UUID,
+    p_order->>'order_type',
+    p_order->>'table_number',
+    p_order->>'delivery_address',
+    COALESCE((p_order->>'delivery_fee')::DECIMAL, 0),
+    p_order->>'estimated_pickup_time',
+    p_order->>'customer_name',
+    p_order->>'customer_phone',
+    p_order->'items',
+    (p_order->>'subtotal')::DECIMAL,
+    (p_order->>'tax')::DECIMAL,
+    (p_order->>'total')::DECIMAL,
+    p_order->>'customer_notes',
+    p_order->>'payment_method',
+    COALESCE(p_order->>'payment_status', 'pending'),
+    p_order->>'payment_transaction_id'
+  )
+  RETURNING to_jsonb(orders.*) INTO v_result;
+  
+  RETURN v_result;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public_create_order TO anon, authenticated;
+
 -- =====================================================
 -- ROW LEVEL SECURITY (RLS)
 -- =====================================================

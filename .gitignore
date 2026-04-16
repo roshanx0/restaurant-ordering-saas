@@ -37,3 +37,5 @@ PROGRESS.md
 # read me and setup.sql
 README.md
 setup.sql
+
+.supabase/*
