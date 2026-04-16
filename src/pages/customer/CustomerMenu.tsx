@@ -1212,6 +1212,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               { id: "wechatpay", icon: Wallet, label: t('checkout.wechatpay'), desc: t('checkout.wechatpayDesc') },
             ].filter((method) => {
               const enabled = restaurant?.payment_info?.enabled_methods;
+              const allowCash = orderType === "table" || orderType === "takeaway";
+              if (!allowCash && method.id === "cash") return false;
               if (!enabled || enabled.length === 0) return method.id === "cash" || method.id === "card";
               return enabled.includes(method.id);
             }).map((method) => (
