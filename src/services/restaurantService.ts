@@ -227,7 +227,7 @@ export const getRestaurantStats = async (restaurantId: string) => {
     const [
       { data: todayOrders },
       { data: pendingOrders },
-      { count: totalOrders },
+      { count: totalMenuItems },
     ] = await Promise.all([
       supabase
         .from("orders")
@@ -236,35 +236,34 @@ export const getRestaurantStats = async (restaurantId: string) => {
         .gte("created_at", today.toISOString()),
       supabase
         .from("orders")
-        .select("*")
+        .select("id")
         .eq("restaurant_id", restaurantId)
         .eq("status", "pending"),
       supabase
-        .from("orders")
+        .from("menu_items")
         .select("*", { count: "exact", head: true })
         .eq("restaurant_id", restaurantId),
     ]);
 
-    const completedToday =
-      todayOrders?.filter((o) => o.status === "completed").length || 0;
-    const revenueToday =
+    const todayOrderCount = todayOrders?.length || 0;
+    const todayRevenue =
       todayOrders
-        ?.filter((o) => o.status === "completed")
+        ?.filter((o) => ["completed", "accepted", "preparing", "ready"].includes(o.status))
         .reduce((sum, o) => sum + (o.total || 0), 0) || 0;
 
     return {
       pendingOrders: pendingOrders?.length || 0,
-      completedToday,
-      revenueToday,
-      totalOrders: totalOrders || 0,
+      todayOrders: todayOrderCount,
+      todayRevenue,
+      totalMenuItems: totalMenuItems || 0,
     };
   } catch (error) {
     console.error("Error fetching restaurant stats:", error);
     return {
       pendingOrders: 0,
-      completedToday: 0,
-      revenueToday: 0,
-      totalOrders: 0,
+      todayOrders: 0,
+      todayRevenue: 0,
+      totalMenuItems: 0,
     };
   }
 };

@@ -30,7 +30,7 @@ interface ReportData {
   totalRevenue: number;
   totalOrders: number;
   avgOrderValue: number;
-  topItems: { name: string; count: number; revenue: number }[];
+  topItems: { name: string; count: number; revenue: number; image_url?: string }[];
   dailyRevenue: { date: string; revenue: number; orders: number }[];
   orderTypeDistribution: { type: string; count: number }[];
 }
@@ -64,9 +64,20 @@ const Reports: React.FC = () => {
 
       if (error) throw error;
 
+      // Fetch menu items for images
+      const { data: menuItems } = await supabase
+        .from("menu_items")
+        .select("name, image_url")
+        .eq("restaurant_id", user.restaurant_id);
+
+      const menuImageMap: Record<string, string> = {};
+      menuItems?.forEach((mi) => {
+        if (mi.name && mi.image_url) menuImageMap[mi.name] = mi.image_url;
+      });
+
       // Calculate metrics
       const totalRevenue =
-        orders?.reduce((sum, order) => sum + order.total_amount, 0) || 0;
+        orders?.reduce((sum, order) => sum + (order.total || 0), 0) || 0;
       const totalOrders = orders?.length || 0;
       const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
@@ -74,39 +85,41 @@ const Reports: React.FC = () => {
       const itemCounts: Record<string, { count: number; revenue: number }> = {};
       orders?.forEach((order) => {
         order.items?.forEach((item: any) => {
+          if (!item.name) return;
           if (!itemCounts[item.name]) {
             itemCounts[item.name] = { count: 0, revenue: 0 };
           }
-          itemCounts[item.name].count += item.quantity;
-          itemCounts[item.name].revenue += item.item_total;
+          itemCounts[item.name].count += item.quantity || 0;
+          itemCounts[item.name].revenue += item.item_total || 0;
         });
       });
 
       const topItems = Object.entries(itemCounts)
-        .map(([name, data]) => ({ name, ...data }))
-        .sort((a, b) => b.revenue - a.revenue)
+        .map(([name, data]) => ({ name, ...data, image_url: menuImageMap[name] }))
+        .sort((a, b) => b.count - a.count)
         .slice(0, 5);
 
       // Daily revenue
       const dailyData: Record<string, { revenue: number; orders: number }> = {};
       orders?.forEach((order) => {
-        const date = new Date(order.created_at).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        });
-        if (!dailyData[date]) {
-          dailyData[date] = { revenue: 0, orders: 0 };
+        const dateKey = new Date(order.created_at).toISOString().slice(0, 10); // YYYY-MM-DD for sorting
+        if (!dailyData[dateKey]) {
+          dailyData[dateKey] = { revenue: 0, orders: 0 };
         }
-        dailyData[date].revenue += order.total_amount;
-        dailyData[date].orders += 1;
+        dailyData[dateKey].revenue += order.total || 0;
+        dailyData[dateKey].orders += 1;
       });
 
       const dailyRevenue = Object.entries(dailyData)
-        .map(([date, data]) => ({ date, ...data }))
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([dateKey, data]) => ({
+          date: new Date(dateKey + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          ...data,
+        }))
         .slice(-14); // Last 14 days
 
       // Order type distribution
-      const typeLabels: Record<string, string> = {qr: 'Dine In', counter: 'Takeaway', phone: 'Phone Order', table: 'Table Order', pickup: 'Pickup', delivery: 'Delivery'};
+      const typeLabels: Record<string, string> = { qr: 'Dine In', counter: 'Takeaway', phone: 'Phone Order', table: 'Table Order', pickup: 'Pickup', delivery: 'Delivery' };
       const typeCounts: Record<string, number> = {};
       orders?.forEach((order) => {
         const type = typeLabels[order.order_type] || order.order_type || "unknown";
@@ -187,7 +200,7 @@ const Reports: React.FC = () => {
           <select
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value as "7" | "30" | "90")}
-            className="input"
+            className="rounded-lg border border-border bg-white px-4 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
           >
             <option value="7">Last 7 Days</option>
             <option value="30">Last 30 Days</option>
@@ -336,8 +349,21 @@ const Reports: React.FC = () => {
                 className="flex items-center justify-between p-4 bg-bg-subtle rounded-lg hover:shadow-md transition-shadow"
               >
                 <div className="flex items-center space-x-4">
-                  <div className="flex items-center justify-center w-10 h-10 bg-accent rounded-full text-white font-bold">
-                    {index + 1}
+                  <div className="relative flex-shrink-0">
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt={item.name}
+                        className="w-12 h-12 rounded-lg object-cover"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center">
+                        <Package className="w-5 h-5 text-accent" />
+                      </div>
+                    )}
+                    <div className="absolute -top-1.5 -left-1.5 flex items-center justify-center w-5 h-5 bg-accent rounded-full text-white text-xs font-bold">
+                      {index + 1}
+                    </div>
                   </div>
                   <div>
                     <div className="font-semibold text-text">{item.name}</div>
