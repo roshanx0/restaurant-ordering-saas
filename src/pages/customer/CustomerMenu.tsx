@@ -780,9 +780,10 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const [step, setStep] = useState<"details" | "payment" | "card">("details");
+  const [step, setStep] = useState<"details" | "payment" | "card" | "payinfo">("details");
   const [paymentMethod, setPaymentMethod] = useState<string>("");
   const [clientSecret, setClientSecret] = useState<string>("");
+  const [orderNumber, setOrderNumber] = useState<string>("");
 
   const deliveryEnabled = restaurant?.delivery_enabled ?? false;
   const deliveryTiers: { label: string; max_km: number; fee: number }[] = restaurant?.delivery_tiers ?? [];
@@ -863,11 +864,23 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    // For non-card methods, create order directly
+    // For e-transfer/wechatpay, create order first to get order number, then show payment info
+    if (paymentMethod === "etransfer" || paymentMethod === "wechatpay") {
+      setLoading(true);
+      const orderNum = await submitOrder("pending", "", true);
+      setLoading(false);
+      if (orderNum) {
+        setOrderNumber(orderNum);
+        setStep("payinfo");
+      }
+      return;
+    }
+
+    // For cash and other methods, create order directly
     await submitOrder("pending", "");
   };
 
-  const submitOrder = async (paymentStatus: string, transactionId: string) => {
+  const submitOrder = async (paymentStatus: string, transactionId: string, returnOrderNumber?: boolean): Promise<string | void> => {
     setLoading(true);
 
     const orderTypeMap: Record<string, string> = {
@@ -905,10 +918,13 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       payment_transaction_id: transactionId || undefined,
     };
 
-    const { error: orderError } = await createOrder(orderData);
+    const { data: orderResult, error: orderError } = await createOrder(orderData);
     setLoading(false);
 
     if (!orderError) {
+      if (returnOrderNumber) {
+        return orderResult?.order_number || "";
+      }
       setSuccess(true);
       setTimeout(() => {
         onSuccess();
@@ -936,6 +952,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setStep("details");
     setPaymentMethod("");
     setClientSecret("");
+    setOrderNumber("");
   };
 
   if (success) {
@@ -961,7 +978,9 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     ? t('checkout.title')
     : step === "payment"
       ? t('checkout.paymentMethod')
-      : t('checkout.cardPayment');
+      : step === "payinfo"
+        ? t('checkout.paymentInstructions')
+        : t('checkout.cardPayment');
 
   return (
     <Modal isOpen={isOpen} onClose={() => { setStep("details"); setClientSecret(""); onClose(); }} title={modalTitle} size="lg">
@@ -1191,7 +1210,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               { id: "card", icon: CreditCard, label: t('checkout.card'), desc: t('checkout.cardDesc') },
               { id: "etransfer", icon: Wallet, label: t('checkout.etransfer'), desc: t('checkout.etransferDesc') },
               { id: "wechatpay", icon: Wallet, label: t('checkout.wechatpay'), desc: t('checkout.wechatpayDesc') },
-            ].map((method) => (
+            ].filter((method) => {
+              const enabled = restaurant?.payment_info?.enabled_methods;
+              if (!enabled || enabled.length === 0) return method.id === "cash" || method.id === "card";
+              return enabled.includes(method.id);
+            }).map((method) => (
               <button
                 key={method.id}
                 type="button"
@@ -1245,6 +1268,80 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               {t('checkout.payNow')}
             </Button>
           </div>
+        </div>
+      ) : step === "payinfo" ? (
+        /* E-Transfer / WeChat Pay Info Step */
+        <div className="space-y-6">
+          {error && <Alert type="error" message={error} />}
+
+          {/* Order Number */}
+          {orderNumber && (
+            <div className="bg-accent/10 border border-accent/30 rounded-lg p-4 text-center">
+              <p className="text-sm text-text-secondary mb-1">{t('checkout.orderNumberLabel')}</p>
+              <p className="text-2xl font-bold text-accent tracking-wider">{orderNumber}</p>
+              <p className="text-xs text-text-secondary mt-1">{t('checkout.orderNumberHint')}</p>
+            </div>
+          )}
+
+          {paymentMethod === "etransfer" && (
+            <div className="bg-bg-subtle rounded-lg p-5 space-y-3">
+              <h4 className="font-semibold text-text text-lg">{t('checkout.etransferInstructions')}</h4>
+              {restaurant?.payment_info?.etransfer_email ? (
+                <>
+                  <div className="bg-white rounded-lg p-4 border border-border">
+                    <p className="text-sm text-text-secondary mb-1">{t('checkout.sendTo')}</p>
+                    <p className="text-lg font-bold text-accent break-all">
+                      {restaurant.payment_info.etransfer_email}
+                    </p>
+                  </div>
+                  <div className="bg-white rounded-lg p-4 border border-border">
+                    <p className="text-sm text-text-secondary mb-1">{t('checkout.amount')}</p>
+                    <p className="text-lg font-bold text-text">{formatCurrency(total)}</p>
+                  </div>
+                  {restaurant.payment_info.etransfer_note && (
+                    <div className="bg-accent/5 border border-accent/20 rounded-lg p-3">
+                      <p className="text-sm text-text">{restaurant.payment_info.etransfer_note}</p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-text-secondary text-sm">{t('checkout.etransferNotConfigured')}</p>
+              )}
+            </div>
+          )}
+
+          {paymentMethod === "wechatpay" && (
+            <div className="bg-bg-subtle rounded-lg p-5 space-y-3">
+              <h4 className="font-semibold text-text text-lg">{t('checkout.wechatInstructions')}</h4>
+              {restaurant?.payment_info?.wechat_qr_url ? (
+                <>
+                  <div className="flex justify-center">
+                    <img
+                      src={restaurant.payment_info.wechat_qr_url}
+                      alt="WeChat Pay QR"
+                      className="w-48 h-48 object-contain rounded-lg border border-border bg-white p-2"
+                    />
+                  </div>
+                  <div className="bg-white rounded-lg p-4 border border-border text-center">
+                    <p className="text-sm text-text-secondary mb-1">{t('checkout.amount')}</p>
+                    <p className="text-lg font-bold text-text">{formatCurrency(total)}</p>
+                  </div>
+                  {restaurant.payment_info.wechat_note && (
+                    <div className="bg-accent/5 border border-accent/20 rounded-lg p-3">
+                      <p className="text-sm text-text">{restaurant.payment_info.wechat_note}</p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-text-secondary text-sm">{t('checkout.wechatNotConfigured')}</p>
+              )}
+            </div>
+          )}
+
+          <Button onClick={() => { onSuccess(); resetForm(); }} fullWidth>
+            <CheckCircle className="w-4 h-4 mr-1" />
+            {t('checkout.done')}
+          </Button>
         </div>
       ) : (
         /* Card Payment Step */

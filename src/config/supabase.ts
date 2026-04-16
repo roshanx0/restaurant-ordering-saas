@@ -55,6 +55,13 @@ export interface Restaurant {
   welcome_message?: string;
   theme?: { preset: string };
   working_hours?: Record<string, { open: string; close: string; closed: boolean }>;
+  payment_info?: {
+    etransfer_email?: string;
+    etransfer_note?: string;
+    wechat_qr_url?: string;
+    wechat_note?: string;
+    enabled_methods?: string[];
+  };
   created_at: string;
   updated_at: string;
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette, CheckCircle, Clock } from "lucide-react";
+import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette, CheckCircle, Clock, CreditCard } from "lucide-react";
 import { Card, Button, Loading, Alert } from "../../components/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "../../config/supabase";
@@ -180,16 +180,8 @@ const RestaurantSettings: React.FC = () => {
       {/* Working Hours */}
       <WorkingHoursSettings restaurant={restaurant} onUpdate={setRestaurant} />
 
-      {/* Additional Settings Placeholder */}
-      <Card className="bg-bg-subtle">
-        <h3 className="text-lg font-bold text-text mb-3">
-          Additional Settings (Coming Soon)
-        </h3>
-        <ul className="space-y-2 text-text-secondary text-sm">
-          <li>• Configure tax rates and payment methods</li>
-          <li>• Change password and security settings</li>
-        </ul>
-      </Card>
+      {/* Payment Settings */}
+      <PaymentSettings restaurant={restaurant} onUpdate={setRestaurant} />
     </div>
   );
 };
@@ -912,6 +904,187 @@ const WorkingHoursSettings: React.FC<WorkingHoursSettingsProps> = ({ restaurant,
         >
           {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Working Hours"}
         </Button>
+      </div>
+    </Card>
+  );
+};
+
+// Payment Settings Component
+interface PaymentSettingsProps {
+  restaurant: Restaurant;
+  onUpdate: (r: Restaurant) => void;
+}
+
+const PaymentSettings: React.FC<PaymentSettingsProps> = ({ restaurant, onUpdate }) => {
+  const paymentInfo = restaurant.payment_info ?? {};
+  const [etransferEmail, setEtransferEmail] = useState(paymentInfo.etransfer_email ?? "");
+  const [etransferNote, setEtransferNote] = useState(paymentInfo.etransfer_note ?? "");
+  const [wechatQrUrl, setWechatQrUrl] = useState(paymentInfo.wechat_qr_url ?? "");
+  const [wechatNote, setWechatNote] = useState(paymentInfo.wechat_note ?? "");
+  const [enabledMethods, setEnabledMethods] = useState<string[]>(
+    paymentInfo.enabled_methods ?? ["cash", "card"]
+  );
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  const toggleMethod = (method: string) => {
+    setEnabledMethods((prev) =>
+      prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method]
+    );
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveSuccess(false);
+    setSaveError("");
+
+    const settings = {
+      payment_info: {
+        etransfer_email: etransferEmail.trim(),
+        etransfer_note: etransferNote.trim(),
+        wechat_qr_url: wechatQrUrl.trim(),
+        wechat_note: wechatNote.trim(),
+        enabled_methods: enabledMethods,
+      },
+    };
+
+    const updated = await updateRestaurantSettings(restaurant.id, settings);
+    setSaving(false);
+
+    if (updated) {
+      onUpdate(updated as Restaurant);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } else {
+      setSaveError("Failed to save payment settings");
+    }
+  };
+
+  const allMethods = [
+    { id: "cash", label: "Cash" },
+    { id: "card", label: "Credit / Debit Card (Stripe)" },
+    { id: "etransfer", label: "Interac E-Transfer" },
+    { id: "wechatpay", label: "WeChat Pay" },
+  ];
+
+  return (
+    <Card>
+      <div className="flex items-start space-x-2 mb-4">
+        <CreditCard className="w-6 h-6 text-accent" />
+        <div>
+          <h3 className="text-xl font-bold text-text">Payment Methods</h3>
+          <p className="text-text-secondary text-sm">
+            Configure which payment methods customers can use
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-6 mt-4">
+        {/* Enabled Methods */}
+        <div>
+          <label className="label mb-3">Accepted Payment Methods</label>
+          <div className="grid grid-cols-2 gap-3">
+            {allMethods.map((method) => (
+              <button
+                key={method.id}
+                type="button"
+                onClick={() => toggleMethod(method.id)}
+                className={`p-3 rounded-lg border-2 text-sm font-medium transition-colors text-left ${enabledMethods.includes(method.id)
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-border text-text-secondary"
+                  }`}
+              >
+                {enabledMethods.includes(method.id) ? "✓ " : ""}
+                {method.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* E-Transfer Settings */}
+        {enabledMethods.includes("etransfer") && (
+          <div className="border border-border rounded-lg p-4 space-y-3">
+            <h4 className="font-semibold text-text">E-Transfer Settings</h4>
+            <div>
+              <label className="label mb-2">E-Transfer Email</label>
+              <input
+                type="email"
+                value={etransferEmail}
+                onChange={(e) => setEtransferEmail(e.target.value)}
+                className="input-field"
+                placeholder="your-email@example.com"
+              />
+              <p className="text-xs text-text-secondary mt-1">
+                Customers will send Interac e-Transfer to this email
+              </p>
+            </div>
+            <div>
+              <label className="label mb-2">Instructions for Customer (Optional)</label>
+              <textarea
+                value={etransferNote}
+                onChange={(e) => setEtransferNote(e.target.value)}
+                className="input-field min-h-[60px] resize-y"
+                placeholder="e.g., Please use your order number as the message"
+                maxLength={200}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* WeChat Pay Settings */}
+        {enabledMethods.includes("wechatpay") && (
+          <div className="border border-border rounded-lg p-4 space-y-3">
+            <h4 className="font-semibold text-text">WeChat Pay Settings</h4>
+            <div>
+              <label className="label mb-2">WeChat Pay QR Code Image URL</label>
+              <div className="flex gap-3 items-start">
+                <div className="flex-1">
+                  <input
+                    type="url"
+                    value={wechatQrUrl}
+                    onChange={(e) => setWechatQrUrl(e.target.value)}
+                    className="input-field"
+                    placeholder="https://example.com/wechat-qr.png"
+                  />
+                  <p className="text-xs text-text-secondary mt-1">
+                    Upload your WeChat Pay QR code image and paste the URL here
+                  </p>
+                </div>
+                {wechatQrUrl && (
+                  <img
+                    src={wechatQrUrl}
+                    alt="WeChat QR preview"
+                    className="w-16 h-16 rounded-lg object-cover border border-gray-200"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
+                )}
+              </div>
+            </div>
+            <div>
+              <label className="label mb-2">Instructions for Customer (Optional)</label>
+              <textarea
+                value={wechatNote}
+                onChange={(e) => setWechatNote(e.target.value)}
+                className="input-field min-h-[60px] resize-y"
+                placeholder="e.g., Scan QR code in WeChat to pay, include your order number in the note"
+                maxLength={200}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex justify-center gap-2 items-center">
+          {saveError && <Alert type="error" message={saveError} />}
+          <Button
+            onClick={handleSave}
+            loading={saving}
+            icon={saveSuccess ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+            className={saveSuccess ? "!bg-success hover:!bg-success" : ""}
+          >
+            {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Payment Settings"}
+          </Button>
+        </div>
       </div>
     </Card>
   );

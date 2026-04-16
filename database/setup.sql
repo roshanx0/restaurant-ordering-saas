@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS restaurants (
   free_delivery_above DECIMAL(10, 2) NOT NULL DEFAULT 0 CHECK (free_delivery_above >= 0),
   min_delivery_order DECIMAL(10, 2) NOT NULL DEFAULT 0 CHECK (min_delivery_order >= 0),
   delivery_tiers JSONB NOT NULL DEFAULT '[{"label":"Nearby (0-2 km)","max_km":2,"fee":5},{"label":"Medium (2-5 km)","max_km":5,"fee":8},{"label":"Far (5-8 km)","max_km":8,"fee":12}]'::jsonb,
+  payment_info JSONB DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

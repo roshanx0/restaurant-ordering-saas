@@ -75,7 +75,18 @@
         "securePayment": "Secure payment powered by Stripe",
         "payAmount": "Pay {{amount}}",
         "paymentFailed": "Payment failed. Please try again.",
-        "preparingPayment": "Preparing secure payment..."
+        "preparingPayment": "Preparing secure payment...",
+        "paymentInstructions": "Payment Instructions",
+        "etransferInstructions": "Send Interac E-Transfer",
+        "wechatInstructions": "Pay with WeChat",
+        "sendTo": "Send to",
+        "amount": "Amount",
+        "confirmOrder": "I've Paid — Place Order",
+        "orderNumberLabel": "Your Order Number",
+        "orderNumberHint": "Please include this number as the message when you pay",
+        "done": "Done",
+        "etransferNotConfigured": "E-Transfer is not set up for this restaurant. Please choose another payment method.",
+        "wechatNotConfigured": "WeChat Pay is not set up for this restaurant. Please choose another payment method."
     },
     "orderSuccess": {
         "title": "Order Placed!",
