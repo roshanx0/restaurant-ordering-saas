@@ -325,6 +325,8 @@ interface ProfileSettingsProps {
 
 const ProfileSettings: React.FC<ProfileSettingsProps> = ({ restaurant, onUpdate }) => {
   const [logoUrl, setLogoUrl] = useState(restaurant.logo_url ?? "");
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoUploadError, setLogoUploadError] = useState("");
   const [phone, setPhone] = useState(restaurant.phone ?? "");
   const [address, setAddress] = useState(restaurant.address ?? "");
   const [city, setCity] = useState(restaurant.city ?? "");
@@ -373,7 +375,7 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ restaurant, onUpdate 
       </div>
 
       <div className="space-y-4 mt-4">
-        {/* Logo URL */}
+        {/* Logo URL (hidden, for advanced use) */}
         <div>
           <label className="label mb-2">Logo URL</label>
           <div className="flex gap-3 items-start">
@@ -384,10 +386,49 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ restaurant, onUpdate 
                 onChange={(e) => setLogoUrl(e.target.value)}
                 className="input-field"
                 placeholder="https://example.com/logo.png"
+                disabled={logoUploading}
+                style={{ display: 'none' }}
+                aria-hidden="true"
+                tabIndex={-1}
               />
-              <p className="text-xs text-text-secondary mt-1">
-                Paste a URL to your restaurant logo image
-              </p>
+              <input
+                type="file"
+                accept="image/*"
+                className="mt-2"
+                disabled={logoUploading}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setLogoUploading(true);
+                  setLogoUploadError("");
+                  try {
+                    const user = JSON.parse(localStorage.getItem("user") || "{}");
+                    const restaurantId = user.restaurant_id || restaurant.id;
+                    const fileExt = file.name.split('.').pop();
+                    const filePath = `${restaurantId}/logo.${fileExt}`;
+                    const { error: uploadError } = await supabase.storage
+                      .from("menu-images")
+                      .upload(filePath, file, { upsert: true });
+                    if (uploadError) {
+                      setLogoUploadError("Logo upload failed: " + uploadError.message);
+                      setLogoUploading(false);
+                      return;
+                    }
+                    // Get public URL
+                    const { data: urlData } = supabase.storage.from("menu-images").getPublicUrl(filePath);
+                    if (urlData?.publicUrl) {
+                      setLogoUrl(urlData.publicUrl);
+                    } else {
+                      setLogoUploadError("Failed to get logo URL after upload.");
+                    }
+                  } catch (err) {
+                    setLogoUploadError("Unexpected error during upload.");
+                  }
+                  setLogoUploading(false);
+                }}
+              />
+              {logoUploading && <p className="text-xs text-accent mt-1">Uploading...</p>}
+              {logoUploadError && <Alert type="error" message={logoUploadError} />}
             </div>
             {logoUrl && (
               <img
@@ -991,8 +1032,8 @@ const PaymentSettings: React.FC<PaymentSettingsProps> = ({ restaurant, onUpdate 
                 type="button"
                 onClick={() => toggleMethod(method.id)}
                 className={`p-3 rounded-lg border-2 text-sm font-medium transition-colors text-left ${enabledMethods.includes(method.id)
-                    ? "border-accent bg-accent/10 text-accent"
-                    : "border-border text-text-secondary"
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border text-text-secondary"
                   }`}
               >
                 {enabledMethods.includes(method.id) ? "✓ " : ""}

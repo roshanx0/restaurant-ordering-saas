@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Plus, Edit, Trash2, Eye, EyeOff, Search, Package, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Card,
@@ -21,6 +21,7 @@ import {
 } from "../../services/restaurantService";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency } from "../../utils/helpers";
+import { supabase } from "../../config/supabase";
 
 const Menu: React.FC = () => {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -711,14 +712,57 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
           />
         </div>
 
-        <Input
-          label="Image URL (Optional)"
-          value={formData.image_url}
-          onChange={(e) =>
-            setFormData({ ...formData, image_url: e.target.value })
-          }
-          placeholder="https://example.com/image.jpg"
-        />
+
+        {/* Image URL input is hidden for normal users, but kept for advanced/manual use */}
+        <div style={{ display: 'none' }} aria-hidden="true">
+          <Input
+            label="Image URL (Optional)"
+            value={formData.image_url}
+            onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+            placeholder="https://example.com/image.jpg"
+          />
+        </div>
+
+        {/* Image Upload */}
+        <div>
+          <label className="label">Upload Image (Optional)</label>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setLoading(true);
+              setError("");
+              const user = JSON.parse(localStorage.getItem("user") || "{}");
+              const restaurantId = user.restaurant_id || "unknown";
+              const fileExt = file.name.split('.').pop();
+              const fileName = `${Date.now()}.${fileExt}`;
+              const filePath = `${restaurantId}/${fileName}`;
+              const { data, error: uploadError } = await supabase.storage
+                .from("menu-images")
+                .upload(filePath, file, { upsert: false });
+              if (uploadError) {
+                setError("Image upload failed: " + uploadError.message);
+                setLoading(false);
+                return;
+              }
+              // Get public URL
+              const { data: urlData } = supabase.storage.from("menu-images").getPublicUrl(filePath);
+              if (urlData?.publicUrl) {
+                setFormData((prev) => ({ ...prev, image_url: urlData.publicUrl }));
+              } else {
+                setError("Failed to get image URL after upload.");
+              }
+              setLoading(false);
+            }}
+          />
+          {formData.image_url && (
+            <div className="mt-2">
+              <img src={formData.image_url} alt="Preview" className="h-24 rounded border" />
+            </div>
+          )}
+        </div>
 
         {/* Sizes */}
         <div>
