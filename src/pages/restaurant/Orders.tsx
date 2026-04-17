@@ -166,10 +166,13 @@ const Orders: React.FC = () => {
         )}
       </div>
 
-      {/* Real-time indicator */}
-      <div className="flex items-center space-x-2 text-sm text-success">
-        <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
-        <span>Live order updates • Sound notifications enabled</span>
+
+      {/* Real-time indicator and sound test */}
+      <div className="flex items-center space-x-4 text-sm text-success">
+        <div className="flex items-center space-x-2">
+          <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
+          <span>Live order updates • Sound notifications enabled</span>
+        </div>
       </div>
 
       {/* Search */}

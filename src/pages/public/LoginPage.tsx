@@ -218,7 +218,7 @@ const LoginPage: React.FC = () => {
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-accent/5 mb-4">
               <Store className="w-10 h-10 text-accent" />
             </div>
-            <h1 className="text-2xl font-bold text-text mb-2">Welcome Back</h1>
+            <h1 className="text-2xl font-bold text-text mb-2">Hi there</h1>
             <p className="text-text-secondary">
               Login to your restaurant dashboard
             </p>
@@ -238,22 +238,6 @@ const LoginPage: React.FC = () => {
           {error && error !== "pending" && (
             <Alert type="error" message={error} className="mb-6" />
           )}
-
-          {/* Demo Credentials */}
-          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p className="text-sm font-semibold text-blue-800 mb-2">
-              🎯 Demo Account - Try it out!
-            </p>
-            <div className="text-sm text-blue-700 space-y-1">
-              <p>
-                <span className="font-medium">Email:</span>{" "}
-                demorestaurant@gmail.com
-              </p>
-              <p>
-                <span className="font-medium">Password:</span> ATVSW679
-              </p>
-            </div>
-          </div>
 
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -286,9 +270,9 @@ const LoginPage: React.FC = () => {
                 <input type="checkbox" className="mr-2 rounded border-border" />
                 Remember me
               </label>
-              <a href="#" className="text-accent hover:underline">
+              <Link to="/forgot-password" className="text-accent hover:underline">
                 Forgot password?
-              </a>
+              </Link>
             </div>
 
             <Button type="submit" loading={loading} fullWidth size="lg">
