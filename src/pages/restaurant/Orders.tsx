@@ -27,7 +27,7 @@ import {
   updateOrderStatus,
 } from "../../services/restaurantService";
 import type { Order } from "../../config/supabase";
-import { formatDateTime, formatCurrency, playSound } from "../../utils/helpers";
+import { formatDateTime, formatCurrency, playSound, calculateItemPrice } from "../../utils/helpers";
 
 const ORDER_TYPE_LABELS: Record<string, string> = {
   qr: "Dine In",
@@ -195,8 +195,8 @@ const Orders: React.FC = () => {
               setCurrentPage(1);
             }}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${statusFilter === status
-                ? "bg-accent text-white"
-                : "bg-bg-subtle text-text-secondary hover:bg-border"
+              ? "bg-accent text-white"
+              : "bg-bg-subtle text-text-secondary hover:bg-border"
               }`}
           >
             {status.charAt(0).toUpperCase() + status.slice(1)}
@@ -402,8 +402,8 @@ const Orders: React.FC = () => {
                     key={p}
                     onClick={() => setCurrentPage(p)}
                     className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${safePage === p
-                        ? "bg-accent text-white"
-                        : "border border-border hover:bg-bg-subtle text-text-secondary"
+                      ? "bg-accent text-white"
+                      : "border border-border hover:bg-bg-subtle text-text-secondary"
                       }`}
                   >
                     {p}
@@ -527,37 +527,56 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         {/* Order Items */}
         <div>
           <h4 className="font-semibold text-text mb-3">Order Items</h4>
+          {(() => { try { console.log('Order Items:', order.items); } catch (e) { } })()}
           <div className="space-y-3">
-            {order.items?.map((item: any, index: number) => (
-              <div
-                key={index}
-                className="flex items-start justify-between p-3 bg-bg-subtle rounded-lg"
-              >
-                <div className="flex-1">
-                  <p className="font-medium text-text">
-                    {item.qty || item.quantity || 1}x {item.item || item.name || 'Unknown Item'}
+            {order.items?.map((item: any, index: number) => {
+              // Robust price extraction logic
+              const quantity = item.quantity || item.qty || 1;
+              let price = 0;
+              if (item.item_total && item.item_total > 0) {
+                price = item.item_total;
+              } else if (item.price && item.price > 0) {
+                price = item.price * quantity;
+              } else if (item.base_price !== undefined) {
+                price = calculateItemPrice(
+                  item.base_price,
+                  item.selected_size,
+                  item.selected_addons
+                ) * quantity;
+              } else if (item.subtotal && item.subtotal > 0) {
+                price = item.subtotal;
+              }
+              return (
+                <div
+                  key={index}
+                  className="flex items-start justify-between p-3 bg-bg-subtle rounded-lg"
+                >
+                  <div className="flex-1">
+                    <p className="font-medium text-text">
+                      {quantity}x {item.item || item.name || 'Unknown Item'}
+                    </p>
+                    {(item.selected_size || item.size) && (
+                      <p className="text-sm text-text-secondary">
+                        Size: {item.selected_size?.name || item.size}
+                      </p>
+                    )}
+                    {((item.selected_addons && item.selected_addons.length > 0) || (item.addons && item.addons.length > 0)) && (
+                      <p className="text-sm text-text-secondary">
+                        Add-ons: {(item.selected_addons || item.addons)?.map((a: any) => typeof a === 'string' ? a : a.name).join(", ")}
+                      </p>
+                    )}
+                    {item.special_instructions && (
+                      <p className="text-sm text-accent-secondary italic">
+                        Note: {item.special_instructions}
+                      </p>
+                    )}
+                  </div>
+                  <p className="font-semibold text-text">
+                    {formatCurrency(price)}
                   </p>
-                  {(item.selected_size || item.size) && (
-                    <p className="text-sm text-text-secondary">
-                      Size: {item.selected_size?.name || item.size}
-                    </p>
-                  )}
-                  {((item.selected_addons && item.selected_addons.length > 0) || (item.addons && item.addons.length > 0)) && (
-                    <p className="text-sm text-text-secondary">
-                      Add-ons: {(item.selected_addons || item.addons)?.map((a: any) => typeof a === 'string' ? a : a.name).join(", ")}
-                    </p>
-                  )}
-                  {item.special_instructions && (
-                    <p className="text-sm text-accent-secondary italic">
-                      Note: {item.special_instructions}
-                    </p>
-                  )}
                 </div>
-                <p className="font-semibold text-text">
-                  {formatCurrency(Number(item.item_total || item.price || item.subtotal || 0))}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
