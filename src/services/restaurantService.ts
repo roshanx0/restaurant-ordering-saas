@@ -191,6 +191,16 @@ export const createMenuCategory = async (
   return data;
 };
 
+// Delete (deactivate) a menu category
+export const deleteMenuCategory = async (categoryId: string) => {
+  const { error } = await supabase
+    .from("menu_categories")
+    .update({ is_active: false })
+    .eq("id", categoryId);
+
+  return !error;
+};
+
 // Update restaurant settings
 export const updateRestaurantSettings = async (
   restaurantId: string,

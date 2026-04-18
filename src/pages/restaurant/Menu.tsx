@@ -18,6 +18,7 @@ import {
   toggleMenuItemAvailability,
   getMenuCategories,
   createMenuCategory,
+  deleteMenuCategory,
 } from "../../services/restaurantService";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency } from "../../utils/helpers";
@@ -420,6 +421,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryNameZh, setNewCategoryNameZh] = useState("");
+  const [showManageCategories, setShowManageCategories] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -559,6 +561,42 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       title={mode === "add" ? "Add Menu Item" : "Edit Menu Item"}
       size="lg"
     >
+      {/* Manage Categories Modal */}
+      <Modal isOpen={showManageCategories} onClose={() => setShowManageCategories(false)} title="Manage Categories" size="md">
+        <div className="space-y-3">
+          <div className="text-sm text-text-secondary">Remove unused categories. This only deactivates them.</div>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {categories.map((cat) => (
+              <div key={cat.id} className="flex items-center justify-between p-2 rounded hover:bg-bg-subtle">
+                <div>{cat.name}</div>
+                <div className="flex items-center gap-2">
+                  <div className="text-xs text-text-secondary mr-2">{cat.translations?.zh?.name || ''}</div>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={async () => {
+                      const confirmDelete = globalThis.confirm(`Deactivate category "${cat.name}"?`);
+                      if (!confirmDelete) return;
+                      const success = await deleteMenuCategory(cat.id);
+                      if (success) {
+                        const user = JSON.parse(localStorage.getItem("user") || "{}");
+                        await onCategoriesChange(user.restaurant_id);
+                      } else {
+                        alert("Failed to deactivate category");
+                      }
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={() => setShowManageCategories(false)} fullWidth variant="outline">Close</Button>
+          </div>
+        </div>
+      </Modal>
       <form onSubmit={handleSubmit} className="space-y-6">
         {error && <Alert type="error" message={error} />}
 
@@ -621,26 +659,35 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
             {!showNewCategory ? (
               <div>
                 <label className="label" htmlFor="category_id">Category</label>
-                <select
-                  id="category_id"
-                  value={formData.category_id}
-                  onChange={(e) => {
-                    if (e.target.value === "__new__") {
-                      setShowNewCategory(true);
-                    } else {
-                      setFormData({ ...formData, category_id: e.target.value });
-                    }
-                  }}
-                  className="input"
-                >
-                  <option value="">No Category</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                  <option value="__new__">+ Add New Category</option>
-                </select>
+                <div className="flex items-center gap-2">
+                  <select
+                    id="category_id"
+                    value={formData.category_id}
+                    onChange={(e) => {
+                      if (e.target.value === "__new__") {
+                        setShowNewCategory(true);
+                      } else {
+                        setFormData({ ...formData, category_id: e.target.value });
+                      }
+                    }}
+                    className="input"
+                  >
+                    <option value="">No Category</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                    <option value="__new__">+ Add New Category</option>
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowManageCategories(true)}
+                  >
+                    Manage
+                  </Button>
+                </div>
               </div>
             ) : (
               <div>
