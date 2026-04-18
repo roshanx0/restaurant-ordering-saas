@@ -612,7 +612,7 @@ const CustomerMenu: React.FC = () => {
         restaurantId={restaurant.id}
         restaurant={restaurant}
         onClose={() => setShowCheckout(false)}
-        onSuccess={(orderNum?: string) => {
+        onSuccess={() => {
           setCart([]);
           setShowCheckout(false);
         }}
