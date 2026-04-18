@@ -889,7 +889,19 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    // For cash and other methods, create order directly
+    // For cash, create order and show order number for user to check with restaurant
+    if (paymentMethod === "cash") {
+      setLoading(true);
+      const orderNum = await submitOrder("pending", "", true);
+      setLoading(false);
+      if (orderNum) {
+        setOrderNumber(orderNum);
+        setStep("payinfo");
+      }
+      return;
+    }
+
+    // For other methods, create order directly
     await submitOrder("pending", "");
   };
 
@@ -1295,6 +1307,17 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <p className="text-sm text-text-secondary mb-1">{t('checkout.orderNumberLabel')}</p>
               <p className="text-2xl font-bold text-accent tracking-wider">{orderNumber}</p>
               <p className="text-xs text-text-secondary mt-1">{t('checkout.orderNumberHint')}</p>
+            </div>
+          )}
+
+          {/* Show cash instructions if cash */}
+          {paymentMethod === "cash" && (
+            <div className="bg-bg-subtle rounded-lg p-5 space-y-3">
+              <h4 className="font-semibold text-text text-lg">{t('checkout.cashInstructions', 'Show this order number to the restaurant to pay in cash.')}</h4>
+              <div className="bg-white rounded-lg p-4 border border-border">
+                <p className="text-sm text-text-secondary mb-1">{t('checkout.amount')}</p>
+                <p className="text-lg font-bold text-text">{formatCurrency(total)}</p>
+              </div>
             </div>
           )}
 

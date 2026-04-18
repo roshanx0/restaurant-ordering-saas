@@ -35,11 +35,19 @@ const RestaurantDashboard: React.FC = () => {
     } else {
       const parsedUser = JSON.parse(userData);
       setUser(parsedUser);
-      // In real app, fetch restaurant data
-      setRestaurant({
-        name: "Demo Restaurant",
-        slug: "demo-restaurant",
-      });
+      // Fetch real restaurant data
+      const fetchRestaurant = async () => {
+        if (!parsedUser.restaurant_id) return;
+        const { data, error } = await supabase
+          .from("restaurants")
+          .select("name,slug")
+          .eq("id", parsedUser.restaurant_id)
+          .single();
+        if (!error && data) {
+          setRestaurant(data);
+        }
+      };
+      fetchRestaurant();
     }
   }, [navigate]);
 
@@ -95,11 +103,10 @@ const RestaurantDashboard: React.FC = () => {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center space-x-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap ${
-                    isActive
+                  className={`flex items-center space-x-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap ${isActive
                       ? "border-accent text-accent font-medium"
                       : "border-transparent text-text-secondary hover:text-text"
-                  }`}
+                    }`}
                 >
                   <item.icon className="w-5 h-5" />
                   <span>{item.label}</span>
