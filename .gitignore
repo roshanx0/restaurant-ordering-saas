@@ -39,3 +39,6 @@ README.md
 setup.sql
 
 .supabase/*
+
+# database files
+database/*
