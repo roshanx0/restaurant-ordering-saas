@@ -36,14 +36,23 @@ export const generateSlug = (name: string): string => {
 };
 
 /**
- * Generate random order number
+ * Generate order number with restaurant name as prefix (sanitized),
+ * fallback to APP_CONFIG.orderPrefix if name not provided.
  */
-export const generateOrderNumber = (): string => {
+export const generateOrderNumber = (restaurantName?: string): string => {
   const timestamp = Date.now().toString().slice(-6);
   const random = Math.floor(Math.random() * 1000)
     .toString()
     .padStart(3, "0");
-  return `${APP_CONFIG.orderPrefix}${timestamp}${random}`;
+  let prefix = APP_CONFIG.orderPrefix;
+  if (restaurantName) {
+    // Sanitize: uppercase, remove non-alphanum, max 6 chars
+    prefix = restaurantName
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .toUpperCase()
+      .substring(0, 6);
+  }
+  return `${prefix}${timestamp}${random}`;
 };
 
 /**
