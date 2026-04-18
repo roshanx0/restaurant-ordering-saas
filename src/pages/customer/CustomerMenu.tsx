@@ -966,6 +966,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       } finally {
         setLoading(false);
       }
+      window.location.reload();
       return;
     }
 
@@ -978,6 +979,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setOrderNumber(orderNum);
         setStep("payinfo");
       }
+      window.location.reload();
       return;
     }
 
@@ -990,11 +992,13 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setOrderNumber(orderNum);
         setStep("payinfo");
       }
+      window.location.reload();
       return;
     }
 
-    // For other methods, create order directly
+    // For other methods, create order directly, then refresh page
     await submitOrder("pending", "");
+    window.location.reload();
   };
 
   const submitOrder = async (paymentStatus: string, transactionId: string, returnOrderNumber?: boolean): Promise<string | void> => {
