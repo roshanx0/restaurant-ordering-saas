@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   ShoppingCart,
@@ -49,6 +49,7 @@ interface CartItem extends MenuItem {
 
 const CustomerMenu: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const [restaurant, setRestaurant] = useState<any>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -61,6 +62,20 @@ const CustomerMenu: React.FC = () => {
   const [showCheckout, setShowCheckout] = useState(false);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [showItemModal, setShowItemModal] = useState(false);
+  const [lastOrderNumber, setLastOrderNumber] = useState<string | null>(null);
+  // Callback to update lastOrderNumber instantly from CheckoutModal
+  const handleOrderPlaced = (orderNum: string) => {
+    setLastOrderNumber(orderNum);
+  };
+
+  // Load last order number from localStorage on mount
+  useEffect(() => {
+    const storedOrder = localStorage.getItem('lastOrderNumber');
+    console.log('[CustomerMenu] Loaded lastOrderNumber from localStorage:', storedOrder);
+    if (storedOrder) {
+      setLastOrderNumber(storedOrder);
+    }
+  }, []);
 
   // Load restaurant and menu
   useEffect(() => {
@@ -83,8 +98,12 @@ const CustomerMenu: React.FC = () => {
   }, [restaurant]);
 
   const loadRestaurant = async () => {
-    if (!slug) return;
+    if (!slug) {
+      console.warn('[CustomerMenu] No slug found in params');
+      return;
+    }
 
+    console.log('[CustomerMenu] Loading restaurant for slug:', slug);
     const { data, error } = await supabase
       .from("restaurants")
       .select("*")
@@ -93,11 +112,12 @@ const CustomerMenu: React.FC = () => {
       .single();
 
     if (error || !data) {
-      console.error("Restaurant not found");
+      console.error("Restaurant not found", { error, slug });
       setLoading(false);
       return;
     }
 
+    console.log('[CustomerMenu] Restaurant loaded:', data);
     setRestaurant(data);
   };
 
@@ -379,6 +399,22 @@ const CustomerMenu: React.FC = () => {
         </div>
       </div>
 
+      {/* Last Order Banner */}
+      {lastOrderNumber && (
+        <div className="bg-accent/10 border border-accent/30 rounded-lg p-4 max-w-xl mx-auto mt-4 flex flex-col items-center">
+          <p className="text-text font-medium mb-2">{t('orderSuccess.lastOrderBanner', 'You recently placed order')} <span className="font-bold text-accent">#{lastOrderNumber}</span></p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              localStorage.removeItem("lastOrderNumber");
+              setLastOrderNumber(null);
+            }}
+          >
+            {t('orderSuccess.close', 'Close')}
+          </Button>
+        </div>
+      )}
+
       {/* Menu Grid */}
       <div className="max-w-screen-lg mx-auto px-4 py-4">
         {filteredItems.length === 0 ? (
@@ -526,9 +562,12 @@ const CustomerMenu: React.FC = () => {
         restaurantId={restaurant.id}
         restaurant={restaurant}
         onClose={() => setShowCheckout(false)}
-        onSuccess={() => {
+        onSuccess={(orderNum?: string) => {
           setCart([]);
           setShowCheckout(false);
+          if (orderNum) {
+            handleOrderPlaced(orderNum);
+          }
         }}
       />
 
@@ -770,7 +809,8 @@ interface CheckoutModalProps {
   restaurantId: string;
   restaurant: any;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (orderNum?: string) => void;
+  onOrderPlaced?: (orderNum: string) => void;
 }
 
 const CheckoutModal: React.FC<CheckoutModalProps> = ({
@@ -780,6 +820,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   restaurant,
   onClose,
   onSuccess,
+  onOrderPlaced,
 }) => {
   const { t, i18n } = useTranslation();
   const [customerName, setCustomerName] = useState("");
@@ -948,23 +989,33 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     if (!orderError) {
       if (returnOrderNumber) {
+        if (orderResult?.order_number) {
+          localStorage.setItem('lastOrderNumber', orderResult.order_number);
+          console.log('[CustomerMenu] lastOrderNumber set in localStorage:', orderResult.order_number);
+          if (onOrderPlaced) onOrderPlaced(orderResult.order_number);
+        }
         return orderResult?.order_number || "";
       }
       if (orderResult?.order_number) {
         setOrderNumber(orderResult.order_number);
+        localStorage.setItem('lastOrderNumber', orderResult.order_number);
+        console.log('[CustomerMenu] lastOrderNumber set in localStorage:', orderResult.order_number);
+        if (onOrderPlaced) onOrderPlaced(orderResult.order_number);
       }
       setSuccess(true);
-      setTimeout(() => {
-        onSuccess();
-        resetForm();
-      }, 2000);
+      // Do NOT auto-close modal or reset form here. Let user click Close/Done or View My Order.
     } else {
       setError(orderError?.message || t('validation.orderFailed'));
     }
   };
 
   const handleCardPaymentSuccess = async (paymentIntentId: string) => {
-    await submitOrder("paid", paymentIntentId);
+    const orderNum = await submitOrder("paid", paymentIntentId, true);
+    if (orderNum) {
+      onSuccess(orderNum as string);
+    } else {
+      onSuccess();
+    }
   };
 
   const resetForm = () => {
@@ -985,7 +1036,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   if (success) {
     return (
-      <Modal isOpen={isOpen} onClose={onClose} title={t('orderSuccess.title')} size="md">
+      <Modal isOpen={isOpen} onClose={() => { resetForm(); onClose(); }} title={t('orderSuccess.title')} size="md">
         <div className="text-center py-8">
           <CheckCircle className="w-16 h-16 text-success mx-auto mb-4" />
           <h3 className="text-2xl font-bold text-text mb-2">
@@ -1006,7 +1057,9 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
             onClick={() => {
               if (orderNumber) {
                 setOrderNumber("");
+                resetForm();
                 onClose();
+                onSuccess(orderNumber);
                 navigate(`/customer/order/${orderNumber}`);
               }
             }}
@@ -1015,7 +1068,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
           >
             {t('orderSuccess.viewOrder', 'View My Order')}
           </Button>
-          <Button onClick={onClose} fullWidth>
+          <Button onClick={() => { resetForm(); onClose(); }} fullWidth>
             {t('orderSuccess.close')}
           </Button>
         </div>
@@ -1327,12 +1380,48 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
           {/* Order Number */}
           {orderNumber && (
-            <div className="bg-accent/10 border border-accent/30 rounded-lg p-4 text-center">
+            <div className="bg-accent/10 border border-accent/30 rounded-lg p-4 text-center mb-4">
               <p className="text-sm text-text-secondary mb-1">{t('checkout.orderNumberLabel')}</p>
               <p className="text-2xl font-bold text-accent tracking-wider">{orderNumber}</p>
               <p className="text-xs text-text-secondary mt-1">{t('checkout.orderNumberHint')}</p>
             </div>
           )}
+
+          {/* Order Details Summary */}
+          <div className="bg-bg-subtle rounded-lg p-4 space-y-2">
+            <h4 className="font-semibold text-text mb-3">{t('checkout.orderSummary')}</h4>
+            {cart.map((item, index) => (
+              <div key={index} className="flex justify-between text-sm">
+                <span className="text-text-secondary">
+                  {item.quantity}x {getTranslatedField(item, 'name', i18n.language)}
+                  {item.selectedSize && ` (${item.selectedSize.name})`}
+                </span>
+                <span className="text-text">
+                  {formatCurrency(item.itemTotal * item.quantity)}
+                </span>
+              </div>
+            ))}
+            <div className="border-t border-border pt-2 mt-2 space-y-1">
+              <div className="flex justify-between text-text-secondary">
+                <span>{t('checkout.subtotal')}</span>
+                <span>{formatCurrency(subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-text-secondary">
+                <span>{t('checkout.tax')}</span>
+                <span>{formatCurrency(tax)}</span>
+              </div>
+              {deliveryFee > 0 && (
+                <div className="flex justify-between text-text-secondary">
+                  <span>{t('checkout.deliveryFee')}</span>
+                  <span>{formatCurrency(deliveryFee)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">
+                <span>{t('checkout.total')}</span>
+                <span>{formatCurrency(total)}</span>
+              </div>
+            </div>
+          </div>
 
           {/* Show cash instructions if cash */}
           {paymentMethod === "cash" && (
