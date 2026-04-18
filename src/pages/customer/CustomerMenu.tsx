@@ -429,20 +429,22 @@ const CustomerMenu: React.FC = () => {
                   <div className="p-3">
                     {/* Make name clickable for accessibility, but image is primary click target */}
 
-                    <h3
-                      className="font-semibold text-sm text-gray-800 mb-0.5 line-clamp-2 cursor-pointer"
-                      onClick={() => handleItemClick(item)}
-                      tabIndex={0}
-                      role="button"
-                      aria-label={getTranslatedField(item, 'name', i18n.language) || ''}
-                    >
-                      {getTranslatedField(item, 'name', i18n.language)}
-                    </h3>
-                    {getTranslatedField(item, 'description', i18n.language) && (
-                      <div className="text-xs text-gray-500 mb-1 line-clamp-2">
-                        {getTranslatedField(item, 'description', i18n.language)}
-                      </div>
-                    )}
+                    <div style={{ minHeight: 44 }} className="mb-1 flex flex-col justify-start">
+                      <h3
+                        className="font-semibold text-sm text-gray-800 mb-0.5 line-clamp-2 cursor-pointer"
+                        onClick={() => handleItemClick(item)}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={getTranslatedField(item, 'name', i18n.language) || ''}
+                      >
+                        {getTranslatedField(item, 'name', i18n.language)}
+                      </h3>
+                      {getTranslatedField(item, 'description', i18n.language) && (
+                        <div className="text-xs text-gray-500 line-clamp-2">
+                          {getTranslatedField(item, 'description', i18n.language)}
+                        </div>
+                      )}
+                    </div>
                     {/* Show base price and sizes summary if available */}
                     {/* Removed duplicated price display to avoid redundancy */}
 
