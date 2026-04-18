@@ -49,7 +49,6 @@ interface CartItem extends MenuItem {
 
 const CustomerMenu: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  // const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const [restaurant, setRestaurant] = useState<any>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -966,7 +965,6 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       } finally {
         setLoading(false);
       }
-      globalThis.location.reload();
       return;
     }
 
@@ -979,7 +977,6 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setOrderNumber(orderNum);
         setStep("payinfo");
       }
-      globalThis.location.reload();
       return;
     }
 
@@ -992,13 +989,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setOrderNumber(orderNum);
         setStep("payinfo");
       }
-      globalThis.location.reload();
       return;
     }
 
     // For other methods, create order directly, then refresh page
     await submitOrder("pending", "");
-    globalThis.location.reload();
   };
 
   const submitOrder = async (paymentStatus: string, transactionId: string, returnOrderNumber?: boolean): Promise<string | void> => {
