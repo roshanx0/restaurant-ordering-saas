@@ -139,7 +139,16 @@ const RestaurantHome: React.FC = () => {
                     Order #{order.order_number}
                   </p>
                   <p className="text-sm text-text-secondary">
-                    {({qr: 'Dine In', counter: 'Takeaway', phone: 'Phone', table: 'Table', pickup: 'Pickup', delivery: 'Delivery'}[order.order_type] || order.order_type)} • {order.items?.length || 0} items
+                    {(
+                      {
+                        qr: 'Dine In',
+                        counter: 'Takeaway',
+                        phone: 'Phone',
+                        table: 'Table',
+                        pickup: 'Pickup',
+                        delivery: 'Delivery',
+                      } as Record<string, string>
+                    )[order.order_type as string] || order.order_type} • {order.items?.length || 0} items
                   </p>
                 </div>
                 <div className="text-right">
@@ -151,8 +160,8 @@ const RestaurantHome: React.FC = () => {
                       order.status === "completed"
                         ? "success"
                         : order.status === "pending"
-                        ? "warning"
-                        : "neutral"
+                          ? "warning"
+                          : "neutral"
                     }
                   >
                     {order.status}

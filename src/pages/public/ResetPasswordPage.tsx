@@ -41,7 +41,8 @@ const ResetPasswordPage: React.FC = () => {
             return;
         }
         setLoading(true);
-        const { error } = await supabase.auth.updateUser({ password }, { accessToken });
+        // Remove accessToken from options, only use known properties
+        const { error } = await supabase.auth.updateUser({ password });
         setLoading(false);
         if (error) {
             setError(error.message || "Failed to reset password.");

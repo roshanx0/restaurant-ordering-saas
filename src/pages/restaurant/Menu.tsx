@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { Plus, Edit, Trash2, Eye, EyeOff, Search, Package, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Card,
@@ -739,7 +739,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
               const fileExt = file.name.split('.').pop();
               const fileName = `${Date.now()}.${fileExt}`;
               const filePath = `${restaurantId}/${fileName}`;
-              const { data, error: uploadError } = await supabase.storage
+              const { error: uploadError } = await supabase.storage
                 .from("menu-images")
                 .upload(filePath, file, { upsert: false });
               if (uploadError) {
