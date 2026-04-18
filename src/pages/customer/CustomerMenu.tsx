@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   ShoppingCart,
@@ -49,7 +49,7 @@ interface CartItem extends MenuItem {
 
 const CustomerMenu: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
+  // const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const [restaurant, setRestaurant] = useState<any>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -966,7 +966,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       } finally {
         setLoading(false);
       }
-      window.location.reload();
+      globalThis.location.reload();
       return;
     }
 
@@ -979,7 +979,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setOrderNumber(orderNum);
         setStep("payinfo");
       }
-      window.location.reload();
+      globalThis.location.reload();
       return;
     }
 
@@ -992,13 +992,13 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setOrderNumber(orderNum);
         setStep("payinfo");
       }
-      window.location.reload();
+      globalThis.location.reload();
       return;
     }
 
     // For other methods, create order directly, then refresh page
     await submitOrder("pending", "");
-    window.location.reload();
+    globalThis.location.reload();
   };
 
   const submitOrder = async (paymentStatus: string, transactionId: string, returnOrderNumber?: boolean): Promise<string | void> => {
@@ -1113,7 +1113,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 resetForm();
                 onClose();
                 onSuccess(orderNumber);
-                navigate(`/customer/order/${orderNumber}`);
+                globalThis.location.href = `/customer/order/${orderNumber}`;
               }
             }}
             fullWidth
