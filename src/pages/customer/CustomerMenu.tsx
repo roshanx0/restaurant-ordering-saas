@@ -615,10 +615,8 @@ const CustomerMenu: React.FC = () => {
         onSuccess={(orderNum?: string) => {
           setCart([]);
           setShowCheckout(false);
-          if (orderNum) {
-            handleOrderPlaced(orderNum);
-          }
         }}
+        onOrderPlaced={handleOrderPlaced}
       />
 
 
@@ -860,7 +858,7 @@ interface CheckoutModalProps {
   restaurant: any;
   onClose: () => void;
   onSuccess: (orderNum?: string) => void;
-  onOrderPlaced?: (orderNum: string) => void;
+  onOrderPlaced?: (orderObj: any) => void;
 }
 
 const CheckoutModal: React.FC<CheckoutModalProps> = ({
