@@ -950,6 +950,9 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       if (returnOrderNumber) {
         return orderResult?.order_number || "";
       }
+      if (orderResult?.order_number) {
+        setOrderNumber(orderResult.order_number);
+      }
       setSuccess(true);
       setTimeout(() => {
         onSuccess();
@@ -991,6 +994,27 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <p className="text-text-secondary mb-6">
             {t('orderSuccess.message')}
           </p>
+          {orderNumber && (
+            <div className="bg-accent/10 border border-accent/30 rounded-lg p-4 text-center mb-4">
+              <p className="text-sm text-text-secondary mb-1">{t('checkout.orderNumberLabel')}</p>
+              <p className="text-2xl font-bold text-accent tracking-wider">{orderNumber}</p>
+              <p className="text-xs text-text-secondary mt-1">{t('checkout.orderNumberHint')}</p>
+            </div>
+          )}
+          <Button
+            className="mb-3"
+            onClick={() => {
+              if (orderNumber) {
+                setOrderNumber("");
+                onClose();
+                navigate(`/customer/order/${orderNumber}`);
+              }
+            }}
+            fullWidth
+            variant="secondary"
+          >
+            {t('orderSuccess.viewOrder', 'View My Order')}
+          </Button>
           <Button onClick={onClose} fullWidth>
             {t('orderSuccess.close')}
           </Button>
