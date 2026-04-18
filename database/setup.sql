@@ -231,18 +231,18 @@ CREATE TRIGGER update_admin_users_updated_at BEFORE UPDATE ON admin_users FOR EA
 CREATE OR REPLACE FUNCTION generate_order_number()
 RETURNS TRIGGER AS $$
 DECLARE
-  today_date TEXT;
+  ts_string TEXT;
   order_count INTEGER;
+  rest_name TEXT;
 BEGIN
-  today_date := TO_CHAR(CURRENT_DATE, 'YYYYMMDD');
-  
+  ts_string := TO_CHAR(NOW(), 'YYYYMMDDHH24MISS');
+  SELECT name INTO rest_name FROM restaurants WHERE id = NEW.restaurant_id;
+  rest_name := UPPER(REPLACE(rest_name, ' ', ''));
   SELECT COUNT(*) + 1 INTO order_count
   FROM orders
   WHERE restaurant_id = NEW.restaurant_id
-    AND DATE(created_at) = CURRENT_DATE;
-  
-  NEW.order_number := today_date || '-' || LPAD(order_count::TEXT, 3, '0');
-  
+    AND TO_CHAR(created_at, 'YYYYMMDD') = TO_CHAR(NOW(), 'YYYYMMDD');
+  NEW.order_number := rest_name || '-' || ts_string || '-' || LPAD(order_count::TEXT, 3, '0');
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

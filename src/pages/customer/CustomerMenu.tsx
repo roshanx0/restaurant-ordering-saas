@@ -62,18 +62,22 @@ const CustomerMenu: React.FC = () => {
   const [showCheckout, setShowCheckout] = useState(false);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [showItemModal, setShowItemModal] = useState(false);
-  const [lastOrderNumber, setLastOrderNumber] = useState<string | null>(null);
-  // Callback to update lastOrderNumber instantly from CheckoutModal
-  const handleOrderPlaced = (orderNum: string) => {
-    setLastOrderNumber(orderNum);
+  const [lastOrder, setLastOrder] = useState<any | null>(null);
+  // Callback to update lastOrder instantly from CheckoutModal
+  const handleOrderPlaced = (orderObj: any) => {
+    setLastOrder(orderObj);
+    localStorage.setItem('lastOrder', JSON.stringify(orderObj));
   };
 
-  // Load last order number from localStorage on mount
+  // Load last order from localStorage on mount
   useEffect(() => {
-    const storedOrder = localStorage.getItem('lastOrderNumber');
-    console.log('[CustomerMenu] Loaded lastOrderNumber from localStorage:', storedOrder);
+    const storedOrder = localStorage.getItem('lastOrder');
     if (storedOrder) {
-      setLastOrderNumber(storedOrder);
+      try {
+        setLastOrder(JSON.parse(storedOrder));
+      } catch {
+        setLastOrder(null);
+      }
     }
   }, []);
 
@@ -400,14 +404,61 @@ const CustomerMenu: React.FC = () => {
       </div>
 
       {/* Last Order Banner */}
-      {lastOrderNumber && (
+      {lastOrder && (
         <div className="bg-accent/10 border border-accent/30 rounded-lg p-4 max-w-xl mx-auto mt-4 flex flex-col items-center">
-          <p className="text-text font-medium mb-2">{t('orderSuccess.lastOrderBanner', 'You recently placed order')} <span className="font-bold text-accent">#{lastOrderNumber}</span></p>
+          <div className="w-full text-left text-text font-medium mb-2">
+            {t('orderSuccess.lastOrderBanner', 'You recently placed order')} <span className="font-bold text-accent">#{lastOrder.order_number}</span>
+          </div>
+          <div className="w-full text-left text-sm text-text-secondary mb-2">
+            {lastOrder.created_at && (
+              <div className="mb-1">
+                <span className="font-semibold">{t('checkout.placedAt', 'Placed at')}</span>: {new Date(lastOrder.created_at).toLocaleString()}
+              </div>
+            )}
+            {lastOrder.customer_name && (
+              <div className="mb-1">
+                <span className="font-semibold">{t('checkout.customerName', 'Name')}</span>: {lastOrder.customer_name}
+              </div>
+            )}
+            {lastOrder.customer_phone && (
+              <div className="mb-1">
+                <span className="font-semibold">{t('checkout.customerPhone', 'Phone')}</span>: {lastOrder.customer_phone}
+              </div>
+            )}
+            {lastOrder.delivery_address && (
+              <div className="mb-1">
+                <span className="font-semibold">{t('checkout.deliveryAddress', 'Delivery Address')}</span>: {lastOrder.delivery_address}
+              </div>
+            )}
+            <div className="mb-1">
+              <span className="font-semibold">{t('checkout.totalLabel', 'Total')}</span>: <span className="font-bold">{lastOrder.total}</span>
+            </div>
+            {lastOrder.items && Array.isArray(lastOrder.items) && lastOrder.items.length > 0 && (
+              <div className="mb-1">
+                <span className="font-semibold">{t('checkout.itemsLabel', 'Items')}</span>:
+                <ul className="list-disc list-inside ml-2">
+                  {lastOrder.items.map((item: any, idx: number) => (
+                    <li key={idx}>
+                      {item.quantity} x {item.name}
+                      {item.selected_size ? ` (${item.selected_size.name})` : ''}
+                      {item.selected_addons && item.selected_addons.length > 0 ? ` + ${item.selected_addons.map((a: any) => a.name).join(', ')}` : ''}
+                      {item.item_total ? ` - ${t('checkout.itemTotal', 'Item Total')}: ${item.item_total}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {lastOrder.customer_notes && (
+              <div className="mb-1">
+                <span className="font-semibold">{t('checkout.customerNotes', 'Notes')}</span>: {lastOrder.customer_notes}
+              </div>
+            )}
+          </div>
           <Button
             variant="secondary"
             onClick={() => {
-              localStorage.removeItem("lastOrderNumber");
-              setLastOrderNumber(null);
+              localStorage.removeItem("lastOrder");
+              setLastOrder(null);
             }}
           >
             {t('orderSuccess.close', 'Close')}
@@ -990,17 +1041,15 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     if (!orderError) {
       if (returnOrderNumber) {
         if (orderResult?.order_number) {
-          localStorage.setItem('lastOrderNumber', orderResult.order_number);
-          console.log('[CustomerMenu] lastOrderNumber set in localStorage:', orderResult.order_number);
-          if (onOrderPlaced) onOrderPlaced(orderResult.order_number);
+          localStorage.setItem('lastOrder', JSON.stringify(orderResult));
+          if (onOrderPlaced) onOrderPlaced(orderResult);
         }
         return orderResult?.order_number || "";
       }
       if (orderResult?.order_number) {
         setOrderNumber(orderResult.order_number);
-        localStorage.setItem('lastOrderNumber', orderResult.order_number);
-        console.log('[CustomerMenu] lastOrderNumber set in localStorage:', orderResult.order_number);
-        if (onOrderPlaced) onOrderPlaced(orderResult.order_number);
+        localStorage.setItem('lastOrder', JSON.stringify(orderResult));
+        if (onOrderPlaced) onOrderPlaced(orderResult);
       }
       setSuccess(true);
       // Do NOT auto-close modal or reset form here. Let user click Close/Done or View My Order.
