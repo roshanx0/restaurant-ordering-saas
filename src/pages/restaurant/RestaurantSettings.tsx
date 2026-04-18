@@ -1088,8 +1088,40 @@ const PaymentSettings: React.FC<PaymentSettingsProps> = ({ restaurant, onUpdate 
                     className="input-field"
                     placeholder="https://example.com/wechat-qr.png"
                   />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="mt-2"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      // Optionally show loading state here
+                      try {
+                        const user = JSON.parse(localStorage.getItem("user") || "{}");
+                        const restaurantId = user.restaurant_id || restaurant.id;
+                        const fileExt = file.name.split('.').pop();
+                        const filePath = `${restaurantId}/wechat-qr.${fileExt}`;
+                        const { error: uploadError } = await supabase.storage
+                          .from("menu-images")
+                          .upload(filePath, file, { upsert: true });
+                        if (uploadError) {
+                          alert("WeChat QR upload failed: " + uploadError.message);
+                          return;
+                        }
+                        // Get public URL
+                        const { data: urlData } = supabase.storage.from("menu-images").getPublicUrl(filePath);
+                        if (urlData?.publicUrl) {
+                          setWechatQrUrl(urlData.publicUrl);
+                        } else {
+                          alert("Failed to get WeChat QR URL after upload.");
+                        }
+                      } catch (err) {
+                        alert("Unexpected error during upload.");
+                      }
+                    }}
+                  />
                   <p className="text-xs text-text-secondary mt-1">
-                    Upload your WeChat Pay QR code image and paste the URL here
+                    Upload your WeChat Pay QR code image or paste the URL here
                   </p>
                 </div>
                 {wechatQrUrl && (
