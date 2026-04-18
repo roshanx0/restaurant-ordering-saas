@@ -41,4 +41,4 @@ setup.sql
 .supabase/*
 
 # database files
-#database/*
+database/*
