@@ -9,7 +9,9 @@
         "noItems": "No items found",
         "notAvailable": "Not Available",
         "add": "ADD",
-        "closedToday": "Closed Today"
+        "closedToday": "Closed Today",
+        "basePrice": "Base Price",
+        "sizes": "Sizes"
     },
     "cart": {
         "title": "Your Cart",

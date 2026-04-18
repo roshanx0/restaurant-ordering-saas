@@ -196,13 +196,9 @@ const CustomerMenu: React.FC = () => {
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleItemClick = (item: MenuItem) => {
-    if (item.sizes && item.sizes.length > 0) {
-      setSelectedItem(item);
-      setShowItemModal(true);
-    } else {
-      addToCart(item);
-    }
-  };
+    setSelectedItem(item);
+    setShowItemModal(true);
+  }
 
   if (loading) {
     return <Loading text={t('menu.loadingMenu')} />;
@@ -402,12 +398,19 @@ const CustomerMenu: React.FC = () => {
                   key={item.id}
                   className="bg-white rounded-xl overflow-hidden shadow-sm"
                 >
-                  <div className="relative h-36">
+                  {/* Make image area clickable for all items */}
+                  <div
+                    className="relative h-36 cursor-pointer group"
+                    onClick={() => handleItemClick(item)}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={getTranslatedField(item, 'name', i18n.language) || ''}
+                  >
                     {item.image_url ? (
                       <img
                         src={item.image_url}
                         alt={getTranslatedField(item, 'name', i18n.language)}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover group-hover:opacity-90 transition-opacity"
                       />
                     ) : (
                       <div className="w-full h-full bg-gray-100 flex items-center justify-center">
@@ -424,21 +427,27 @@ const CustomerMenu: React.FC = () => {
                   </div>
 
                   <div className="p-3">
-                    <h3 className="font-semibold text-sm text-gray-800 mb-1 line-clamp-2 h-10">
+                    {/* Make name clickable for accessibility, but image is primary click target */}
+
+                    <h3
+                      className="font-semibold text-sm text-gray-800 mb-0.5 line-clamp-2 cursor-pointer"
+                      onClick={() => handleItemClick(item)}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={getTranslatedField(item, 'name', i18n.language) || ''}
+                    >
                       {getTranslatedField(item, 'name', i18n.language)}
                     </h3>
-
-                    <div className="flex items-end justify-between mt-2">
-                      <div>
-                        <p className="font-bold text-gray-800">
-                          {item.sizes && item.sizes.length > 0
-                            ? formatCurrency(
-                              Math.min(...item.sizes.map((s) => s.price))
-                            )
-                            : formatCurrency(item.base_price)}
-                        </p>
+                    {getTranslatedField(item, 'description', i18n.language) && (
+                      <div className="text-xs text-gray-500 mb-1 line-clamp-2">
+                        {getTranslatedField(item, 'description', i18n.language)}
                       </div>
+                    )}
+                    {/* Show base price and sizes summary if available */}
+                    {/* Removed duplicated price display to avoid redundancy */}
 
+                    <div className="flex items-center justify-between mt-2">
+                      <span className="font-bold text-gray-800 text-base">{formatCurrency(item.base_price)}</span>
                       {item.is_available && (
                         <div className="flex-shrink-0">
                           {quantity === 0 ? (
@@ -448,10 +457,10 @@ const CustomerMenu: React.FC = () => {
                                   ? handleItemClick(item)
                                   : handleAddSimple(item)
                               }
-                              className="px-5 py-1.5 border-2 border-accent text-accent font-bold text-xs rounded-md hover:shadow-md transition-shadow flex items-center gap-1"
+                              className="px-5 py-1.5 border-2 border-accent text-accent font-bold text-xs rounded-md hover:shadow-md transition-shadow flex items-center justify-center"
+                              aria-label={t('menu.add')}
                             >
-                              {t('menu.add')}
-                              <ShoppingCart className="w-3.5 h-3.5" />
+                              <ShoppingCart className="w-4 h-4" />
                             </button>
                           ) : (
                             <div className="flex items-center bg-accent text-white rounded-md">
@@ -741,8 +750,10 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             onClick={() => onAdd(item, selectedSize, selectedAddons)}
             fullWidth
             size="lg"
+            aria-label={t('customization.addToCart')}
           >
             {t('customization.addToCart')}
+            <ShoppingCart className="w-5 h-5 ml-2" />
           </Button>
         </div>
       </div>
