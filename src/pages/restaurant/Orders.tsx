@@ -530,7 +530,7 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         {/* Order Items */}
         <div>
           <h4 className="font-semibold text-text mb-3">Order Items</h4>
-          {(() => { try { console.log('Order Items:', order.items); } catch (e) { } })()}
+          {/* Debug log removed to fix TS2322 error. If needed, use useEffect or log elsewhere. */}
           <div className="space-y-3">
             {order.items?.map((item: any, index: number) => {
               // Robust price extraction logic
