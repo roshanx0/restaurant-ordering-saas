@@ -34,7 +34,7 @@ import {
   getMenuCategories,
 } from "../../services/restaurantService";
 import OrderTracker from "./OrderTracker";
-import { createPaymentIntent, validateCoupon } from "../../services/paymentService";
+import { createPaymentIntent } from "../../services/paymentService";
 import { stripePromise } from "../../config/stripe";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency, isValidPhone, getTranslatedField } from "../../utils/helpers";
@@ -1508,6 +1508,12 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <span>{formatCurrency(deliveryFee)}</span>
               </div>
             )}
+            {tipAmount > 0 && (
+              <div className="flex justify-between text-text-secondary text-sm">
+                <span>{t('checkout.tip')}</span>
+                <span>{formatCurrency(tipAmount)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">
               <span>{t('checkout.total')}</span>
               <span>{formatCurrency(total)}</span>
@@ -1566,6 +1572,12 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="flex justify-between text-text-secondary">
                   <span>{t('checkout.deliveryFee')}</span>
                   <span>{formatCurrency(deliveryFee)}</span>
+                </div>
+              )}
+              {tipAmount > 0 && (
+                <div className="flex justify-between text-text-secondary">
+                  <span>{t('checkout.tip')}</span>
+                  <span>{formatCurrency(tipAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">

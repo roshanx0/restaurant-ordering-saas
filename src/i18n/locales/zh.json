@@ -55,6 +55,7 @@
         "subtotal": "小计",
         "tax": "税费 (13%)",
         "deliveryFee": "配送费",
+        "tip": "小费",
         "total": "合计",
         "cancel": "取消",
         "placeOrder": "提交订单",

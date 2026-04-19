@@ -57,6 +57,7 @@
         "subtotal": "Subtotal",
         "tax": "Tax (13%)",
         "deliveryFee": "Delivery Fee",
+        "tip": "Tip",
         "total": "Total",
         "cancel": "Cancel",
         "placeOrder": "Place Order",
