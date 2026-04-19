@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette, CheckCircle, Clock, CreditCard } from "lucide-react";
+import { Download, QrCode as QrCodeIcon, ExternalLink, Truck, Plus, Minus, Trash2, Store, Save, Palette, CheckCircle, Clock, CreditCard, HelpCircle } from "lucide-react";
 import { Card, Button, Loading, Alert } from "../../components/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "../../config/supabase";
@@ -182,6 +182,8 @@ const RestaurantSettings: React.FC = () => {
 
       {/* Payment Settings */}
       <PaymentSettings restaurant={restaurant} onUpdate={setRestaurant} />
+      {/* Coupon Settings */}
+      <CouponsSettings restaurant={restaurant} onUpdate={setRestaurant} />
     </div>
   );
 };
@@ -1164,3 +1166,224 @@ const PaymentSettings: React.FC<PaymentSettingsProps> = ({ restaurant, onUpdate 
 };
 
 export default RestaurantSettings;
+
+// Coupons Settings Component
+interface CouponsSettingsProps {
+  restaurant: Restaurant;
+  onUpdate: (r: Restaurant) => void;
+}
+
+const CouponsSettings: React.FC<CouponsSettingsProps> = ({ restaurant }) => {
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const [newCode, setNewCode] = useState("");
+  const [newType, setNewType] = useState<'percent' | 'amount'>('percent');
+  const [newValue, setNewValue] = useState<string>('0');
+  const [newMinAmount, setNewMinAmount] = useState<string>('0.00');
+  const [newExpiresAt, setNewExpiresAt] = useState<string>('');
+  const [newActive, setNewActive] = useState(true);
+
+  const fetchCoupons = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('coupons')
+        .select('*')
+        .eq('restaurant_id', restaurant.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setCoupons(data || []);
+    } catch (e) {
+      console.error('Failed to load coupons', e);
+      setError('Failed to load coupons');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCoupons();
+  }, [restaurant.id]);
+
+  const handleCreate = async () => {
+    if (!newCode.trim()) return setError('Coupon code is required');
+    setSaving(true);
+    setError('');
+    try {
+      const payload: any = {
+        restaurant_id: restaurant.id,
+        code: newCode.trim(),
+        type: newType,
+        // store fixed amounts as cents when type is 'amount'
+        value: newType === 'percent' ? Number(newValue) : Math.round((Number(newValue) || 0) * 100),
+        // min_amount entered as dollars in the UI; store as cents
+        min_amount: Math.round((Number(newMinAmount) || 0) * 100),
+        is_active: newActive,
+      };
+      if (newExpiresAt) payload.expires_at = new Date(newExpiresAt).toISOString();
+
+      const { data, error } = await supabase.from('coupons').insert([payload]).select().single();
+      if (error) throw error;
+      setCoupons((prev) => [data, ...prev]);
+      // reset fields
+      setNewCode('');
+      setNewValue('0');
+      setNewMinAmount('0');
+      setNewExpiresAt('');
+      setNewActive(true);
+    } catch (e) {
+      console.error('Create coupon error', e);
+      setError('Failed to create coupon');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdate = async (id: string, updates: Record<string, any>) => {
+    setSaving(true);
+    setError('');
+    try {
+      const { data, error } = await supabase.from('coupons').update(updates).eq('id', id).select().single();
+      if (error) throw error;
+      setCoupons((prev) => prev.map((c) => (c.id === id ? data : c)));
+    } catch (e) {
+      console.error('Update coupon error', e);
+      setError('Failed to update coupon');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this coupon?')) return;
+    setSaving(true);
+    setError('');
+    try {
+      const { error } = await supabase.from('coupons').delete().eq('id', id);
+      if (error) throw error;
+      setCoupons((prev) => prev.filter((c) => c.id !== id));
+    } catch (e) {
+      console.error('Delete coupon error', e);
+      setError('Failed to delete coupon');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <div className="flex items-start space-x-2 mb-4">
+        <Plus className="w-6 h-6 text-accent" />
+        <div>
+          <h3 className="text-xl font-bold text-text">Coupons</h3>
+          <p className="text-text-secondary text-sm">Create and manage restaurant-specific coupon codes</p>
+        </div>
+      </div>
+
+      {error && <Alert type="error" message={error} />}
+
+      <div className="space-y-4 mt-4">
+        <div className="grid md:grid-cols-5 gap-2 items-end">
+          <div>
+            <label className="label">Code</label>
+            <input className="input-field" value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="SUMMER10" />
+          </div>
+          <div>
+            <label className="label">Type</label>
+            <select className="input-field" value={newType} onChange={(e) => setNewType(e.target.value as any)}>
+              <option value="percent">Percent (%)</option>
+              <option value="amount">Fixed Amount (dollars)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">
+              Value
+              <span title={newType === 'percent' ? 'Enter percentage (e.g., 10 for 10%)' : 'Enter fixed amount in dollars (e.g., 5.00 = $5.00). Stored as cents.'}>
+                <HelpCircle className="w-4 h-4 inline-block ml-2 text-text-secondary" />
+              </span>
+            </label>
+            <input className="input-field" type="number" value={newValue} onChange={(e) => setNewValue(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">
+              Min Subtotal
+              <span title="Minimum subtotal required for coupon to apply; enter dollars (e.g., 5.00)">
+                <HelpCircle className="w-4 h-4 inline-block ml-2 text-text-secondary" />
+              </span>
+            </label>
+            <input className="input-field" type="number" step="0.01" value={newMinAmount} onChange={(e) => setNewMinAmount(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Expires At</label>
+            <input className="input-field" type="datetime-local" value={newExpiresAt} onChange={(e) => setNewExpiresAt(e.target.value)} />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={newActive} onChange={(e) => setNewActive(e.target.checked)} />
+            <span className="text-sm text-text-secondary">Active</span>
+          </label>
+          <div className="flex-1" />
+          <Button onClick={handleCreate} loading={saving}>Create Coupon</Button>
+        </div>
+
+        <div>
+          <h4 className="font-semibold text-text mb-2">Existing Coupons</h4>
+          {loading ? (
+            <Loading text="Loading coupons..." />
+          ) : coupons.length === 0 ? (
+            <p className="text-text-secondary">No coupons found for this restaurant.</p>
+          ) : (
+            <div className="space-y-2">
+              {coupons.map((c) => (
+                <div key={c.id} className="p-3 bg-bg-subtle rounded-lg flex items-center gap-3">
+                  <div className="flex-1 grid grid-cols-6 gap-2 items-center">
+                    <div className="col-span-1 font-medium">{c.code}</div>
+                    <div className="col-span-1">
+                      <select className="input-field" value={c.type} onChange={(e) => handleUpdate(c.id, { type: e.target.value })}>
+                        <option value="percent">%</option>
+                        <option value="amount">amt</option>
+                      </select>
+                    </div>
+                    <div className="col-span-1">
+                      <input
+                        className="input-field"
+                        type="number"
+                        value={c.type === 'amount' ? (Number(c.value || 0) / 100).toFixed(2) : String(c.value)}
+                        onChange={(e) => handleUpdate(c.id, { value: c.type === 'amount' ? Math.round((Number(e.target.value) || 0) * 100) : Number(e.target.value) })}
+                      />
+                      <span className="ml-2" title={c.type === 'percent' ? 'Percent — enter whole number like 10 for 10%' : 'Fixed amount in dollars — e.g., 5.00 = $5.00 (stored as cents)'}>
+                        <HelpCircle className="w-4 h-4 text-text-secondary inline-block" />
+                      </span>
+                    </div>
+                    <div className="col-span-1">
+                      <input className="input-field" type="number" step="0.01" value={(Number(c.min_amount || 0) / 100).toFixed(2)} onChange={(e) => handleUpdate(c.id, { min_amount: Math.round((Number(e.target.value) || 0) * 100) })} />
+                    </div>
+                    <div className="col-span-1">
+                      <input className="input-field" type="datetime-local" value={c.expires_at ? new Date(c.expires_at).toISOString().slice(0, 16) : ''} onChange={(e) => handleUpdate(c.id, { expires_at: e.target.value ? new Date(e.target.value).toISOString() : null })} />
+                    </div>
+                    <div className="col-span-1">
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={c.is_active} onChange={(e) => handleUpdate(c.id, { is_active: e.target.checked })} />
+                        <span className="text-sm">Active</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div>
+                    <button type="button" onClick={() => handleDelete(c.id)} className="p-2 text-error hover:bg-error/10 rounded">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+};
