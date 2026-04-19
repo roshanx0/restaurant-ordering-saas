@@ -97,6 +97,10 @@ export interface MenuItem {
   // Optional promotion fields
   sale_price?: number;
   on_sale?: boolean;
+  // Per-item discount preferences
+  discount_mode?: string;
+  discount_percent?: number;
+  discount_amount?: number;
   category?: string;
   image_url?: string;
   is_available: boolean;

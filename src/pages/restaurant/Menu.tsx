@@ -19,8 +19,6 @@ import {
   getMenuCategories,
   createMenuCategory,
   deleteMenuCategory,
-  updateRestaurantSettings,
-  getRestaurantPreferences,
 } from "../../services/restaurantService";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency } from "../../utils/helpers";
@@ -463,7 +461,6 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
           const baseAmount = Math.round((base - itemSale) * 100) / 100;
 
           const sizesArr = (item.sizes || []).filter((s: any) => s && s.price !== undefined && s.sale_price !== undefined);
-          const approxEqual = (a: number, b: number, eps = 0.5) => Math.abs(a - b) <= eps;
 
           if (sizesArr.length > 0) {
             const percents = sizesArr.map((s: any) => {
@@ -502,6 +499,10 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         // ignore inference errors and leave defaults
       }
 
+      const itemDiscountMode = (item as any).discount_mode ?? inferred.discount_mode;
+      const itemDiscountPercent = (item as any).discount_percent !== undefined && (item as any).discount_percent !== null ? String((item as any).discount_percent) : inferred.discount_percent;
+      const itemDiscountAmount = (item as any).discount_amount !== undefined && (item as any).discount_amount !== null ? String((item as any).discount_amount) : inferred.discount_amount;
+
       setFormData({
         name: item.name,
         description: item.description || "",
@@ -511,9 +512,9 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         sale_price: item.sale_price ? String(item.sale_price) : "",
         image_url: item.image_url || "",
         is_available: item.is_available,
-        discount_percent: inferred.discount_percent,
-        discount_amount: inferred.discount_amount,
-        discount_mode: inferred.discount_mode,
+        discount_percent: itemDiscountPercent,
+        discount_amount: itemDiscountAmount,
+        discount_mode: itemDiscountMode,
         sizes: (item.sizes || []).map((s: any) => ({
           name: s.name,
           price: s.price !== undefined && s.price !== null ? String(s.price) : "",
@@ -522,76 +523,23 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         addons: item.addons || [],
         translations: item.translations || {},
       });
-      // Also fetch restaurant-level last_discount_pref and prefer it over inference when present
-      (async () => {
-        try {
-          const user = JSON.parse(localStorage.getItem("user") || "{}");
-          if (user.restaurant_id) {
-            const pref = await getRestaurantPreferences(user.restaurant_id);
-            if (pref && (pref.discount_mode === 'percent' || pref.discount_mode === 'amount')) {
-              setFormData((prev) => ({
-                ...prev,
-                discount_mode: pref.discount_mode || prev.discount_mode,
-                discount_percent: pref.discount_percent ?? prev.discount_percent,
-                discount_amount: pref.discount_amount ?? prev.discount_amount,
-              }));
-              // Re-apply the discount to sizes/base so UI matches selected mode/value
-              if (pref.discount_mode === 'percent' && pref.discount_percent) {
-                applyDiscountToPrices(String(pref.discount_percent), prev?.base_price);
-              }
-              if (pref.discount_mode === 'amount' && pref.discount_amount) {
-                applyAmountToPrices(String(pref.discount_amount), prev?.base_price);
-              }
-            }
-          }
-        } catch (e) {
-          // ignore
-        }
-      })();
     } else {
-      // For add mode, prefill discount fields from DB-stored restaurant preference
-      (async () => {
-        try {
-          const user = JSON.parse(localStorage.getItem("user") || "{}");
-          let lastPref: any = null;
-          if (user.restaurant_id) {
-            lastPref = await getRestaurantPreferences(user.restaurant_id);
-          }
-          setFormData({
-            name: "",
-            description: "",
-            category_id: "",
-            base_price: "",
-            on_sale: false,
-            sale_price: "",
-            image_url: "",
-            is_available: true,
-            sizes: [],
-            addons: [],
-            translations: {},
-            discount_percent: lastPref?.discount_percent || "",
-            discount_amount: lastPref?.discount_amount || "",
-            discount_mode: lastPref?.discount_mode || "",
-          });
-        } catch (e) {
-          setFormData({
-            name: "",
-            description: "",
-            category_id: "",
-            base_price: "",
-            on_sale: false,
-            sale_price: "",
-            image_url: "",
-            is_available: true,
-            sizes: [],
-            addons: [],
-            translations: {},
-            discount_percent: "",
-            discount_amount: "",
-            discount_mode: "",
-          });
-        }
-      })();
+      setFormData({
+        name: "",
+        description: "",
+        category_id: "",
+        base_price: "",
+        on_sale: false,
+        sale_price: "",
+        image_url: "",
+        is_available: true,
+        sizes: [],
+        addons: [],
+        translations: {},
+        discount_percent: "",
+        discount_amount: "",
+        discount_mode: "",
+      });
     }
     setShowNewCategory(false);
     setNewCategoryName("");
@@ -647,6 +595,10 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       base_price: parseFloat(formData.base_price),
       on_sale: Boolean(formData.on_sale),
       sale_price: formData.sale_price ? parseFloat(String(formData.sale_price)) : undefined,
+      // Persist per-item discount preferences
+      discount_mode: formData.discount_mode || undefined,
+      discount_percent: formData.discount_percent ? parseFloat(String(formData.discount_percent)) : undefined,
+      discount_amount: formData.discount_amount ? parseFloat(String(formData.discount_amount)) : undefined,
       image_url: formData.image_url || undefined,
       is_available: formData.is_available,
       sizes: formData.sizes.length > 0 ? formData.sizes.map((s: any) => ({ name: s.name, price: parseFloat(String(s.price)) || 0, sale_price: s.sale_price ? parseFloat(String(s.sale_price)) : undefined })) : undefined,
