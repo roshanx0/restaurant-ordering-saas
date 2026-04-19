@@ -42,6 +42,25 @@ import { formatCurrency, isValidPhone, getTranslatedField } from "../../utils/he
 import { supabase } from "../../config/supabase";
 import { getThemeCSS } from "../../config/theme";
 
+// Compute discount percent from stored fields or from base/sale prices.
+const computeDiscountPercent = (item: MenuItem): string | null => {
+  try {
+    if ((item as any).discount_mode === 'percent' && (item as any).discount_percent !== undefined && (item as any).discount_percent !== null) {
+      const p = typeof (item as any).discount_percent === 'string' ? parseFloat((item as any).discount_percent) : (item as any).discount_percent;
+      if (!isNaN(p)) return `${p}%`;
+    }
+    const base = typeof item.base_price === 'string' ? parseFloat(item.base_price) : item.base_price;
+    const sale = typeof (item as any).sale_price === 'string' ? parseFloat((item as any).sale_price) : (item as any).sale_price;
+    if (base && sale && base > 0 && sale < base) {
+      const pct = Math.round((1 - sale / base) * 1000) / 10; // one decimal
+      return `${pct}%`;
+    }
+  } catch (e) {
+    // ignore
+  }
+  return null;
+};
+
 interface CartItem extends MenuItem {
   quantity: number;
   selectedSize?: { name: string; price: number };
@@ -258,6 +277,8 @@ const CustomerMenu: React.FC = () => {
       return sum;
     }, 0);
   };
+
+
 
   const handleAddSimple = (item: MenuItem) => {
     addToCart(item);
@@ -571,18 +592,20 @@ const CustomerMenu: React.FC = () => {
                     {/* Removed duplicated price display to avoid redundancy */}
 
                     <div className="flex items-center justify-between mt-2">
-                      <span className="font-bold text-gray-800 text-base">
-                        {item.on_sale && item.sale_price ? (
-                          <>
-                            <span className="line-through text-text-secondary mr-2">{formatCurrency(item.base_price)}</span>
-                            <span className="text-accent font-bold">{formatCurrency(item.sale_price)}</span>
-                          </>
-                        ) : (
-                          formatCurrency(item.base_price)
-                        )}
-                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          {item.on_sale && item.sale_price ? (
+                            <>
+                              <span className="line-through text-text-secondary mr-2 text-sm truncate">{formatCurrency(item.base_price)}</span>
+                              <span className="text-accent font-bold truncate">{formatCurrency(item.sale_price)}</span>
+                            </>
+                          ) : (
+                            <span className="truncate">{formatCurrency(item.base_price)}</span>
+                          )}
+                        </div>
+                      </div>
                       {item.is_available && (
-                        <div className="flex-shrink-0">
+                        <div className="flex-shrink-0 ml-2">
                           {quantity === 0 ? (
                             <button
                               onClick={() =>
@@ -590,10 +613,10 @@ const CustomerMenu: React.FC = () => {
                                   ? handleItemClick(item)
                                   : handleAddSimple(item)
                               }
-                              className="px-5 py-1.5 border-2 border-accent text-accent font-bold text-xs rounded-md hover:shadow-md transition-shadow flex items-center justify-center"
+                              className="px-3 py-1 border-2 border-accent text-accent font-semibold text-xs rounded-md hover:shadow-md transition-shadow flex items-center justify-center"
                               aria-label={t('menu.add')}
                             >
-                              <ShoppingCart className="w-4 h-4" />
+                              <ShoppingCart className="w-3 h-3" />
                             </button>
                           ) : (
                             <div className="flex items-center bg-accent text-white rounded-md">
@@ -769,6 +792,31 @@ const CartModal: React.FC<CartModalProps> = ({
   );
 };
 
+// Minimal error boundary to capture render errors inside modals
+class ModalErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error?: any }> {
+  constructor(props: any) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError(error: any) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error: any, info: any) {
+    // eslint-disable-next-line no-console
+    console.error('[ModalErrorBoundary] error', error, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-4">
+          <p className="text-error">An unexpected error occurred while showing this item.</p>
+        </div>
+      );
+    }
+    return this.props.children as React.ReactElement;
+  }
+}
+
 // Item Customization Modal Component
 interface ItemCustomizationModalProps {
   isOpen: boolean;
@@ -783,14 +831,21 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   onClose,
   onAdd,
 }) => {
+  // Debug log to help track rendering issues
+  // eslint-disable-next-line no-console
+  console.debug('[ItemCustomizationModal] render', { item });
   const { t, i18n } = useTranslation();
   const [selectedSize, setSelectedSize] = useState<any>(null);
   const [selectedAddons, setSelectedAddons] = useState<any[]>([]);
 
   useEffect(() => {
+    // Reset selections whenever a new item is opened.
     if (item?.sizes && item.sizes.length > 0) {
       setSelectedSize(item.sizes[0]);
+    } else {
+      setSelectedSize(null);
     }
+    setSelectedAddons([]);
   }, [item]);
 
   if (!item) return null;
@@ -814,97 +869,119 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={getTranslatedField(item, 'name', i18n.language)} size="md">
-      <div className="space-y-6">
-        {item.image_url && (
-          <img
-            src={item.image_url}
-            alt={getTranslatedField(item, 'name', i18n.language)}
-            className="w-full h-48 object-cover rounded-lg"
-          />
-        )}
+    <ModalErrorBoundary>
+      <Modal isOpen={isOpen} onClose={onClose} title={getTranslatedField(item, 'name', i18n.language)} size="md">
+        <div className="space-y-6">
+          {item.image_url && (
+            <img
+              src={item.image_url}
+              alt={getTranslatedField(item, 'name', i18n.language)}
+              className="w-full h-48 object-cover rounded-lg"
+            />
+          )}
 
-        {item.description && (
-          <p className="text-text-secondary">{getTranslatedField(item, 'description', i18n.language)}</p>
-        )}
+          {item.description && (
+            <p className="text-text-secondary">{getTranslatedField(item, 'description', i18n.language)}</p>
+          )}
 
-        {/* Sizes */}
-        {item.sizes && item.sizes.length > 0 && (
-          <div>
-            <h4 className="font-semibold text-text mb-3">{t('customization.selectSize')}</h4>
-            <div className="space-y-2">
-              {item.sizes.map((size) => (
-                <button
-                  key={size.name}
-                  onClick={() => setSelectedSize(size)}
-                  className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedSize?.name === size.name
-                    ? "border-accent bg-accent/5"
-                    : "border-border hover:border-accent/50"
-                    }`}
-                >
-                  <span className="font-medium text-text">{size.name}</span>
-                  <span className="text-accent font-semibold">
-                    {(() => {
-                      const priceNum = typeof size.price === 'string' ? parseFloat(size.price) : size.price;
-                      const saleNum = typeof size.sale_price === 'string' ? parseFloat(size.sale_price) : size.sale_price;
-                      if (saleNum !== undefined && saleNum !== null && !isNaN(saleNum) && saleNum < priceNum) {
-                        return (
-                          <>
-                            <span className="line-through text-text-secondary mr-2">{formatCurrency(priceNum)}</span>
-                            <span className="text-accent font-bold"><span className="mr-1 text-xs font-semibold">Sale</span>{formatCurrency(saleNum)}</span>
-                          </>
-                        );
-                      }
-                      return formatCurrency(priceNum);
-                    })()}
-                  </span>
-                </button>
-              ))}
+          {/* Price for items without sizes: show original, sale and percent */}
+          {(!item.sizes || item.sizes.length === 0) && (
+            <div className="mb-3">
+              {item.on_sale && item.sale_price ? (
+                <div className="flex items-baseline gap-2">
+                  <span className="line-through text-text-secondary">{formatCurrency(item.base_price)}</span>
+                  <span className="text-accent font-bold">{formatCurrency(item.sale_price)}</span>
+                  {(() => {
+                    const pct = computeDiscountPercent(item);
+                    return pct ? <span className="text-text-secondary text-xs ml-2">({pct} OFF)</span> : null;
+                  })()}
+                </div>
+              ) : (
+                <div className="text-lg font-bold">{formatCurrency(item.base_price)}</div>
+              )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Addons */}
-        {item.addons && item.addons.length > 0 && (
-          <div>
-            <h4 className="font-semibold text-text mb-3">{t('customization.addonsOptional')}</h4>
-            <div className="space-y-2">
-              {item.addons.map((addon) => (
-                <button
-                  key={addon.name}
-                  onClick={() => toggleAddon(addon)}
-                  className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedAddons.find((a) => a.name === addon.name)
-                    ? "border-accent bg-accent/5"
-                    : "border-border hover:border-accent/50"
-                    }`}
-                >
-                  <span className="font-medium text-text">{addon.name}</span>
-                  <span className="text-accent font-semibold">
-                    +{formatCurrency(addon.price)}
-                  </span>
-                </button>
-              ))}
+          {/* Sizes */}
+          {item.sizes && item.sizes.length > 0 && (
+            <div>
+              <h4 className="font-semibold text-text mb-3">{t('customization.selectSize')}</h4>
+              <div className="space-y-2">
+                {item.sizes.map((size) => (
+                  <button
+                    key={size.name}
+                    onClick={() => setSelectedSize(size)}
+                    className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedSize?.name === size.name
+                      ? "border-accent bg-accent/5"
+                      : "border-border hover:border-accent/50"
+                      }`}
+                  >
+                    <span className="font-medium text-text">{size.name}</span>
+                    <span className="text-accent font-semibold">
+                      {(() => {
+                        const priceNum = typeof size.price === 'string' ? parseFloat(size.price) : size.price;
+                        const saleNum = typeof size.sale_price === 'string' ? parseFloat(size.sale_price) : size.sale_price;
+                        if (saleNum !== undefined && saleNum !== null && !isNaN(saleNum) && saleNum < priceNum) {
+                          const pct = priceNum && saleNum ? Math.round((1 - saleNum / priceNum) * 1000) / 10 : null;
+                          return (
+                            <>
+                              <span className="line-through text-text-secondary mr-2">{formatCurrency(priceNum)}</span>
+                              <span className="text-accent font-bold"><span className="mr-1 text-xs font-semibold">Sale</span>{formatCurrency(saleNum)}</span>
+                              {pct ? <span className="text-text-secondary text-xs ml-2 hidden sm:inline">({pct}% OFF)</span> : null}
+                            </>
+                          );
+                        }
+                        return formatCurrency(priceNum);
+                      })()}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="border-t border-border pt-4">
-          <div className="flex justify-between text-xl font-bold text-text mb-4">
-            <span>{t('customization.total')}</span>
-            <span>{formatCurrency(calculateTotal())}</span>
+          {/* Addons */}
+          {item.addons && item.addons.length > 0 && (
+            <div>
+              <h4 className="font-semibold text-text mb-3">{t('customization.addonsOptional')}</h4>
+              <div className="space-y-2">
+                {item.addons.map((addon) => (
+                  <button
+                    key={addon.name}
+                    onClick={() => toggleAddon(addon)}
+                    className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors ${selectedAddons.find((a) => a.name === addon.name)
+                      ? "border-accent bg-accent/5"
+                      : "border-border hover:border-accent/50"
+                      }`}
+                  >
+                    <span className="font-medium text-text">{addon.name}</span>
+                    <span className="text-accent font-semibold">
+                      +{formatCurrency(addon.price)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="border-t border-border pt-4">
+            <div className="flex justify-between text-xl font-bold text-text mb-4">
+              <span>{t('customization.total')}</span>
+              <span>{formatCurrency(calculateTotal())}</span>
+            </div>
+            <Button
+              onClick={() => onAdd(item, selectedSize, selectedAddons)}
+              fullWidth
+              size="lg"
+              aria-label={t('customization.addToCart')}
+            >
+              {t('customization.addToCart')}
+              <ShoppingCart className="w-5 h-5 ml-2" />
+            </Button>
           </div>
-          <Button
-            onClick={() => onAdd(item, selectedSize, selectedAddons)}
-            fullWidth
-            size="lg"
-            aria-label={t('customization.addToCart')}
-          >
-            {t('customization.addToCart')}
-            <ShoppingCart className="w-5 h-5 ml-2" />
-          </Button>
         </div>
-      </div>
-    </Modal>
+      </Modal>
+    </ModalErrorBoundary>
   );
 };
 
