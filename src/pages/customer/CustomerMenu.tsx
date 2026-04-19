@@ -442,7 +442,7 @@ const CustomerMenu: React.FC = () => {
           if (validCoupons.length > 0) {
             return (
               <div className="max-w-screen-lg mx-auto px-4 mt-3">
-                <div className="inline-flex items-center gap-3 flex-wrap px-4 py-2 rounded-lg border border-accent/20 bg-gradient-to-r from-accent/10 via-accent/5 to-accent/10 max-w-full justify-center text-center">
+                <div className="flex items-center justify-center gap-3 flex-wrap px-4 py-2 rounded-lg border border-accent/20 bg-gradient-to-r from-accent/10 via-accent/5 to-accent/10 w-full text-center">
                   {validCoupons.map((c: any) => {
                     if (!c) return null;
                     if (c.type === 'percent') {
@@ -503,7 +503,7 @@ const CustomerMenu: React.FC = () => {
           const remaining = Math.max(0, threshold - cartSubtotal);
           return (
             <div className="max-w-screen-lg mx-auto px-4 mt-3">
-              <div className="inline-flex items-center gap-3 flex-wrap px-4 py-2 rounded-lg border border-accent/20 bg-gradient-to-r from-accent/10 via-accent/5 to-accent/10 max-w-full justify-center text-center">
+              <div className="flex items-center justify-center gap-3 flex-wrap px-4 py-2 rounded-lg border border-accent/20 bg-gradient-to-r from-accent/10 via-accent/5 to-accent/10 w-full text-center">
                 <span className="text-sm text-text inline-block">
                   <strong className="text-accent">{percent}% OFF Offer: </strong> {t('menu.promoMessage', { threshold: formatCurrency(threshold), percent })}
                 </span>
