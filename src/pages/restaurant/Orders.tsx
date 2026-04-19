@@ -599,6 +599,12 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
               <span>{formatCurrency(Number(order.delivery_fee))}</span>
             </div>
           )}
+          {Number(order.tip_amount) > 0 && (
+            <div className="flex justify-between text-text-secondary">
+              <span>Tip</span>
+              <span>{formatCurrency(Number(order.tip_amount))}</span>
+            </div>
+          )}
           {Number(order.discount) > 0 && (
             <div className="flex justify-between text-success">
               <span>Discount</span>

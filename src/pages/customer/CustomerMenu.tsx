@@ -1167,6 +1167,18 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [discountAmount, setDiscountAmount] = useState<number>(0);
 
   useEffect(() => {
+    // When opening checkout modal for a new order, clear coupon/tip state
+    if (isOpen) {
+      setCouponCode("");
+      setCouponApplied(false);
+      setCouponData(null);
+      setDiscountAmount(0);
+      setTipPercent(null);
+      setCustomTip("");
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
     // Auto-fill and apply coupon if provided when modal opens
     const tryApply = async () => {
       // @ts-ignore - initialCouponCode comes from props
@@ -1378,6 +1390,12 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setPaymentMethod("");
     setClientSecret("");
     setOrderNumber("");
+    setCouponCode("");
+    setCouponApplied(false);
+    setCouponData(null);
+    setDiscountAmount(0);
+    setTipPercent(null);
+    setCustomTip("");
   };
 
   if (success) {
@@ -1642,6 +1660,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 className="input-field flex-1"
               />
               <Button
+                type="button"
                 onClick={async () => {
                   if (!couponCode.trim()) return;
                   const res = await validateCoupon(restaurantId, couponCode.trim(), subtotal);
@@ -1709,7 +1728,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               )}
               {discountAmount > 0 && (
                 <div className="flex justify-between text-text-secondary">
-                  <span>{t('checkout.discount')}</span>
+                  <span>{t('Discount')}</span>
                   <span>-{formatCurrency(discountAmount)}</span>
                 </div>
               )}
@@ -1793,7 +1812,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
             )}
             {discountAmount > 0 && (
               <div className="flex justify-between text-text-secondary text-sm">
-                <span>{t('checkout.discount')}</span>
+                <span>{t('Discount')}</span>
                 <span>-{formatCurrency(discountAmount)}</span>
               </div>
             )}
@@ -1861,6 +1880,12 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="flex justify-between text-text-secondary">
                   <span>{t('checkout.tip')}</span>
                   <span>{formatCurrency(tipAmount)}</span>
+                </div>
+              )}
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-text-secondary text-sm">
+                  <span>{t('Discount')}</span>
+                  <span>-{formatCurrency(discountAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">
