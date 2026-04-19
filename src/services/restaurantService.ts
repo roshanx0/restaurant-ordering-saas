@@ -228,6 +228,93 @@ export const createOrder = async (order: Partial<Order>) => {
   return { data, error };
 };
 
+// Get a single order by order_number
+export const getOrderByNumber = async (
+  restaurantId: string,
+  orderNumber: string
+): Promise<Order | null> => {
+  try {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("restaurant_id", restaurantId)
+      .eq("order_number", orderNumber)
+      .single();
+
+    if (error) {
+      console.debug("getOrderByNumber error:", error);
+      return null;
+    }
+    return data as Order;
+  } catch (e) {
+    console.debug("getOrderByNumber unexpected error:", e);
+    return null;
+  }
+};
+
+// Subscribe to a single order by order_number for customer realtime updates
+export const subscribeToOrder = (
+  restaurantId: string,
+  orderNumber: string,
+  callback: (order: Order | null, source?: "initial" | "realtime") => void
+) => {
+  const fetchOrder = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .eq("order_number", orderNumber)
+        .single();
+
+      if (error) {
+        console.debug("subscribeToOrder fetch error:", error);
+      }
+
+      if (data) {
+        callback(data as Order, "initial");
+      } else {
+        callback(null, "initial");
+      }
+    } catch (e) {
+      console.debug("subscribeToOrder unexpected error:", e);
+      callback(null, "initial");
+    }
+  };
+
+  // initial fetch
+  fetchOrder();
+
+  const channel = supabase
+    .channel(`order-${restaurantId}-${orderNumber}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "orders",
+        filter: `restaurant_id=eq.${restaurantId},order_number=eq.${orderNumber}`,
+      },
+      async (payload) => {
+        console.debug("subscribeToOrder received event:", payload?.eventType, payload?.new, payload?.old);
+        // If Supabase provides the new row in payload, use it directly to avoid an extra fetch.
+        if (payload && (payload as any).new) {
+          try {
+            callback((payload as any).new as Order, "realtime");
+            return;
+          } catch (e) {
+            console.debug("subscribeToOrder callback error with payload.new:", e);
+          }
+        }
+        // Fallback: fetch the latest row from the DB
+        await fetchOrder();
+      }
+    )
+    .subscribe();
+
+  return channel;
+};
+
 // Get restaurant stats
 export const getRestaurantStats = async (restaurantId: string) => {
   try {

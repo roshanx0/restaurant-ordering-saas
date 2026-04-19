@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -33,6 +33,7 @@ import {
   createOrder,
   getMenuCategories,
 } from "../../services/restaurantService";
+import OrderTracker from "./OrderTracker";
 import { createPaymentIntent } from "../../services/paymentService";
 import { stripePromise } from "../../config/stripe";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
@@ -63,10 +64,10 @@ const CustomerMenu: React.FC = () => {
   const [showItemModal, setShowItemModal] = useState(false);
   const [lastOrder, setLastOrder] = useState<any | null>(null);
   // Callback to update lastOrder instantly from CheckoutModal
-  const handleOrderPlaced = (orderObj: any) => {
+  const handleOrderPlaced = useCallback((orderObj: any) => {
     setLastOrder(orderObj);
     localStorage.setItem('lastOrder', JSON.stringify(orderObj));
-  };
+  }, []);
 
   // Load last order from localStorage on mount
   useEffect(() => {
@@ -408,7 +409,7 @@ const CustomerMenu: React.FC = () => {
           <div className="w-full text-left text-text font-medium mb-2">
             {t('orderSuccess.lastOrderBanner', 'You recently placed order')} <span className="font-bold text-accent">#{lastOrder.order_number}</span>
           </div>
-          <div className="w-full text-left text-sm text-text-secondary mb-2">
+              <div className="w-full text-left text-sm text-text-secondary mb-2">
             {lastOrder.created_at && (
               <div className="mb-1">
                 <span className="font-semibold">{t('checkout.placedAt', 'Placed at')}</span>: {new Date(lastOrder.created_at).toLocaleString()}
@@ -453,6 +454,10 @@ const CustomerMenu: React.FC = () => {
               </div>
             )}
           </div>
+          {/* Live order tracker */}
+          {restaurant?.id && lastOrder?.order_number && (
+            <OrderTracker restaurantId={restaurant.id} orderNumber={lastOrder.order_number} onUpdate={handleOrderPlaced} />
+          )}
           <Button
             variant="secondary"
             onClick={() => {
