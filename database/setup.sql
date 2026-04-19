@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS restaurants (
   min_delivery_order DECIMAL(10, 2) NOT NULL DEFAULT 0 CHECK (min_delivery_order >= 0),
   delivery_tiers JSONB NOT NULL DEFAULT '[{"label":"Nearby (0-2 km)","max_km":2,"fee":5},{"label":"Medium (2-5 km)","max_km":5,"fee":8},{"label":"Far (5-8 km)","max_km":8,"fee":12}]'::jsonb,
   payment_info JSONB DEFAULT '{}'::jsonb,
+  last_discount_pref JSONB DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -443,7 +444,7 @@ BEGIN
   INSERT INTO orders (
     restaurant_id, order_type, table_number, delivery_address, delivery_fee,
     estimated_pickup_time, customer_name, customer_phone, items,
-    subtotal, tax, total, customer_notes, payment_method,
+    subtotal, tax, discount, tip_amount, coupon_code, total, customer_notes, payment_method,
     payment_status, payment_transaction_id
   ) VALUES (
     (p_order->>'restaurant_id')::UUID,
@@ -457,6 +458,9 @@ BEGIN
     p_order->'items',
     (p_order->>'subtotal')::DECIMAL,
     (p_order->>'tax')::DECIMAL,
+    COALESCE((p_order->>'discount_amount')::DECIMAL, (p_order->>'discount')::DECIMAL, 0),
+    COALESCE((p_order->>'tip_amount')::DECIMAL, 0),
+    NULLIF(p_order->>'coupon_code',''),
     (p_order->>'total')::DECIMAL,
     p_order->>'customer_notes',
     p_order->>'payment_method',

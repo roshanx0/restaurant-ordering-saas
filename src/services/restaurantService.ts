@@ -220,6 +220,23 @@ export const updateRestaurantSettings = async (
   return data;
 };
 
+// Fetch restaurant preferences (including last_discount_pref)
+export const getRestaurantPreferences = async (restaurantId: string) => {
+  try {
+    const { data, error } = await supabase
+      .from('restaurants')
+      .select('last_discount_pref')
+      .eq('id', restaurantId)
+      .single();
+
+    if (error || !data) return null;
+    return data.last_discount_pref || null;
+  } catch (e) {
+    console.error('getRestaurantPreferences error', e);
+    return null;
+  }
+};
+
 // Create order (manual or from customer)
 export const createOrder = async (order: Partial<Order>) => {
   const { data, error } = await supabase
