@@ -138,6 +138,27 @@ const CustomerMenu: React.FC = () => {
         )
         .subscribe();
 
+      // Subscribe to restaurant row updates so UI (promo toggle, theme, etc.) refreshes in realtime
+      const restaurantChannel = (supabase as any)
+        .channel(`restaurant-${restaurant.id}`)
+        .on(
+          'postgres_changes',
+          { event: 'update', schema: 'public', table: 'restaurants', filter: `id=eq.${restaurant.id}` },
+          (payload: any) => {
+            try {
+              if (payload && payload.new) {
+                setRestaurant(payload.new);
+              } else {
+                // fallback: re-fetch restaurant
+                loadRestaurant();
+              }
+            } catch (err) {
+              console.error('failed to handle restaurant realtime update', err);
+            }
+          }
+        )
+        .subscribe();
+
       const subscription = subscribeToMenuItems(restaurant.id, (data) => {
         setMenuItems(data);
         setLoading(false);
@@ -146,6 +167,7 @@ const CustomerMenu: React.FC = () => {
       return () => {
         subscription.unsubscribe();
         try { couponChannel.unsubscribe(); } catch (e) { }
+        try { restaurantChannel.unsubscribe(); } catch (e) { }
       };
     }
   }, [restaurant]);
@@ -430,6 +452,9 @@ const CustomerMenu: React.FC = () => {
 
         {/* Promotion banner: show if restaurant provides promotion info */}
         {(() => {
+          // Respect restaurant-level toggle for showing promo banner
+          const showPromoBanner = restaurant?.payment_info?.show_promo_banner !== false;
+          if (!showPromoBanner) return null;
           // Show all active, non-expired coupons (newest first)
           const validCoupons = (activeCoupons || [])
             .filter((c) => c && c.is_active && (!c.expires_at || new Date(c.expires_at) > new Date()))

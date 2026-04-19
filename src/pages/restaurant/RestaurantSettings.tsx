@@ -967,11 +967,8 @@ const PaymentSettings: React.FC<PaymentSettingsProps> = ({ restaurant, onUpdate 
   const [enabledMethods, setEnabledMethods] = useState<string[]>(
     paymentInfo.enabled_methods ?? ["cash", "card"]
   );
-  // Promotion: threshold (dollars) and percent
-  const promo = paymentInfo.promotion ?? (restaurant as any).promotion ?? null;
-  const [promoThreshold, setPromoThreshold] = useState<string>(promo?.threshold ? String(promo.threshold) : "");
-  const [promoPercent, setPromoPercent] = useState<string>(promo?.percent ? String(promo.percent) : "");
-  const [promoEnabled, setPromoEnabled] = useState<boolean>(promo ? Boolean(promo.enabled ?? true) : false);
+  // Promotion banner visibility toggle (controlled via coupons and this flag)
+  const [showPromoBanner, setShowPromoBanner] = useState<boolean>(paymentInfo.show_promo_banner ?? true);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -994,12 +991,7 @@ const PaymentSettings: React.FC<PaymentSettingsProps> = ({ restaurant, onUpdate 
         wechat_qr_url: wechatQrUrl.trim(),
         wechat_note: wechatNote.trim(),
         enabled_methods: enabledMethods,
-        // include promotion if enabled and configured
-        promotion: promoEnabled && (promoThreshold || promoPercent) ? {
-          threshold: promoThreshold ? Number(promoThreshold) : null,
-          percent: promoPercent ? Number(promoPercent) : null,
-          enabled: true,
-        } : null,
+        show_promo_banner: Boolean(showPromoBanner),
       },
     };
 
@@ -1160,52 +1152,20 @@ const PaymentSettings: React.FC<PaymentSettingsProps> = ({ restaurant, onUpdate 
           </div>
         )}
 
-        {/* Promotion Settings */}
         <div className="border border-border rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h4 className="font-semibold text-text">Promotion (optional)</h4>
-              <p className="text-text-secondary text-sm">Show a promotion banner on the customer menu page.</p>
+              <h4 className="font-semibold text-text">Promotion banner</h4>
+              <p className="text-text-secondary text-sm">Toggle whether to show the promotion banner on the customer menu page.</p>
             </div>
-            <div className="flex items-center gap-2">
-              <label className="text-sm">Enable</label>
+            <div className="flex items-center gap-3">
+              <label className="text-sm">Show</label>
               <input
                 type="checkbox"
-                checked={promoEnabled}
-                onChange={(e) => setPromoEnabled(e.target.checked)}
+                checked={showPromoBanner}
+                onChange={(e) => setShowPromoBanner(e.target.checked)}
                 className="h-4 w-4"
               />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label mb-2">Threshold (dollars)</label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={promoThreshold}
-                onChange={(e) => setPromoThreshold(e.target.value)}
-                className={`input-field ${!promoEnabled ? 'opacity-50 pointer-events-none' : ''}`}
-                disabled={!promoEnabled}
-                placeholder="e.g., 30"
-              />
-              <p className="text-xs text-text-secondary mt-1">Order subtotal required to unlock promotion</p>
-            </div>
-            <div>
-              <label className="label mb-2">Discount percent</label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step="1"
-                value={promoPercent}
-                onChange={(e) => setPromoPercent(e.target.value)}
-                className={`input-field ${!promoEnabled ? 'opacity-50 pointer-events-none' : ''}`}
-                disabled={!promoEnabled}
-                placeholder="e.g., 10"
-              />
-              <p className="text-xs text-text-secondary mt-1">Percentage discount applied when threshold is met</p>
             </div>
           </div>
         </div>
