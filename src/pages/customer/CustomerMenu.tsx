@@ -170,7 +170,9 @@ const CustomerMenu: React.FC = () => {
     selectedSize?: any,
     selectedAddons: any[] = []
   ) => {
-    const basePrice = selectedSize ? selectedSize.price : item.base_price;
+    // Use sale price if available
+    const effectiveBase = item.on_sale && item.sale_price ? item.sale_price : item.base_price;
+    const basePrice = selectedSize ? (selectedSize.sale_price ?? selectedSize.price) : effectiveBase;
     const addonsTotal = selectedAddons.reduce(
       (sum, addon) => sum + addon.price,
       0
@@ -179,6 +181,8 @@ const CustomerMenu: React.FC = () => {
 
     const cartItem: CartItem = {
       ...item,
+      // ensure stored base_price reflects effective price used for this cart entry
+      base_price: basePrice,
       quantity: 1,
       selectedSize,
       selectedAddons,
@@ -567,7 +571,16 @@ const CustomerMenu: React.FC = () => {
                     {/* Removed duplicated price display to avoid redundancy */}
 
                     <div className="flex items-center justify-between mt-2">
-                      <span className="font-bold text-gray-800 text-base">{formatCurrency(item.base_price)}</span>
+                      <span className="font-bold text-gray-800 text-base">
+                        {item.on_sale && item.sale_price ? (
+                          <>
+                            <span className="line-through text-text-secondary mr-2">{formatCurrency(item.base_price)}</span>
+                            <span className="text-accent font-bold">{formatCurrency(item.sale_price)}</span>
+                          </>
+                        ) : (
+                          formatCurrency(item.base_price)
+                        )}
+                      </span>
                       {item.is_available && (
                         <div className="flex-shrink-0">
                           {quantity === 0 ? (
@@ -791,7 +804,8 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   };
 
   const calculateTotal = () => {
-    const basePrice = selectedSize ? selectedSize.price : item.base_price;
+    const effectiveBase = item.on_sale && item.sale_price ? item.sale_price : item.base_price;
+    const basePrice = selectedSize ? (selectedSize.sale_price ?? selectedSize.price) : effectiveBase;
     const addonsTotal = selectedAddons.reduce(
       (sum, addon) => sum + addon.price,
       0
@@ -830,7 +844,19 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 >
                   <span className="font-medium text-text">{size.name}</span>
                   <span className="text-accent font-semibold">
-                    {formatCurrency(size.price)}
+                    {(() => {
+                      const priceNum = typeof size.price === 'string' ? parseFloat(size.price) : size.price;
+                      const saleNum = typeof size.sale_price === 'string' ? parseFloat(size.sale_price) : size.sale_price;
+                      if (saleNum !== undefined && saleNum !== null && !isNaN(saleNum) && saleNum < priceNum) {
+                        return (
+                          <>
+                            <span className="line-through text-text-secondary mr-2">{formatCurrency(priceNum)}</span>
+                            <span className="text-accent font-bold">{formatCurrency(saleNum)}</span>
+                          </>
+                        );
+                      }
+                      return formatCurrency(priceNum);
+                    })()}
                   </span>
                 </button>
               ))}

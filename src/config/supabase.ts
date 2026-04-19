@@ -94,6 +94,9 @@ export interface MenuItem {
   name: string;
   description?: string;
   base_price: number;
+  // Optional promotion fields
+  sale_price?: number;
+  on_sale?: boolean;
   category?: string;
   image_url?: string;
   is_available: boolean;

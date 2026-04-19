@@ -250,7 +250,14 @@ const Menu: React.FC = () => {
                     <div>
                       <span className="text-text-secondary">Base Price: </span>
                       <span className="text-accent font-semibold text-lg">
-                        {formatCurrency(item.base_price)}
+                        {item.on_sale && item.sale_price ? (
+                          <>
+                            <span className="line-through text-text-secondary mr-2">{formatCurrency(item.base_price)}</span>
+                            <span className="text-accent font-bold">{formatCurrency(item.sale_price)}</span>
+                          </>
+                        ) : (
+                          formatCurrency(item.base_price)
+                        )}
                       </span>
                     </div>
 
@@ -429,12 +436,14 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
     base_price: "",
     image_url: "",
     is_available: true,
-    sizes: [] as { name: string; price: number }[],
+    on_sale: false,
+    sale_price: "",
+    sizes: [] as { name: string; price: string; sale_price?: string }[],
     addons: [] as { name: string; price: number }[],
     translations: {} as Record<string, { name?: string; description?: string }>,
   });
 
-  const [newSize, setNewSize] = useState({ name: "", price: "" });
+  const [newSize, setNewSize] = useState({ name: "", price: "", sale_price: "" });
   const [newAddon, setNewAddon] = useState({ name: "", price: "" });
 
   useEffect(() => {
@@ -444,9 +453,15 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         description: item.description || "",
         category_id: item.category_id || "",
         base_price: item.base_price.toString(),
+        on_sale: Boolean(item.on_sale ?? false),
+        sale_price: item.sale_price ? String(item.sale_price) : "",
         image_url: item.image_url || "",
         is_available: item.is_available,
-        sizes: item.sizes || [],
+        sizes: (item.sizes || []).map((s: any) => ({
+          name: s.name,
+          price: s.price !== undefined && s.price !== null ? String(s.price) : "",
+          sale_price: s.sale_price !== undefined && s.sale_price !== null ? String(s.sale_price) : undefined,
+        })),
         addons: item.addons || [],
         translations: item.translations || {},
       });
@@ -456,6 +471,8 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         description: "",
         category_id: "",
         base_price: "",
+        on_sale: false,
+        sale_price: "",
         image_url: "",
         is_available: true,
         sizes: [],
@@ -477,6 +494,28 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       return;
     }
 
+    // Validation: if item-level on_sale is enabled, ensure sale prices are less than their regular prices
+    const basePriceNum = parseFloat(formData.base_price);
+    if (formData.on_sale) {
+      if (formData.sale_price) {
+        const sp = parseFloat(String(formData.sale_price));
+        if (!isNaN(sp) && sp >= basePriceNum) {
+          setError("Item sale price must be less than base price when On Sale is enabled");
+          return;
+        }
+      }
+      for (const s of formData.sizes) {
+        if (s.sale_price !== undefined && s.sale_price !== null && s.sale_price !== "") {
+          const sizePrice = s.price !== undefined && s.price !== "" ? parseFloat(String(s.price)) : basePriceNum;
+          const sp = parseFloat(String(s.sale_price));
+          if (!isNaN(sp) && sp >= sizePrice) {
+            setError(`Sale price for size "${s.name}" must be less than its regular price`);
+            return;
+          }
+        }
+      }
+    }
+
     const user = JSON.parse(localStorage.getItem("user") || "{}");
     if (!user.restaurant_id) {
       setError("Restaurant ID not found");
@@ -491,9 +530,11 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       description: formData.description || undefined,
       category_id: formData.category_id || undefined,
       base_price: parseFloat(formData.base_price),
+      on_sale: Boolean(formData.on_sale),
+      sale_price: formData.sale_price ? parseFloat(String(formData.sale_price)) : undefined,
       image_url: formData.image_url || undefined,
       is_available: formData.is_available,
-      sizes: formData.sizes.length > 0 ? formData.sizes : undefined,
+      sizes: formData.sizes.length > 0 ? formData.sizes.map((s: any) => ({ name: s.name, price: parseFloat(String(s.price)) || 0, sale_price: s.sale_price ? parseFloat(String(s.sale_price)) : undefined })) : undefined,
       addons: formData.addons.length > 0 ? formData.addons : undefined,
       translations: Object.keys(formData.translations).length > 0 ? formData.translations : undefined,
     };
@@ -520,10 +561,10 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         ...formData,
         sizes: [
           ...formData.sizes,
-          { name: newSize.name, price: parseFloat(newSize.price) },
+          { name: newSize.name, price: newSize.price, sale_price: newSize.sale_price ? newSize.sale_price : undefined },
         ],
       });
-      setNewSize({ name: "", price: "" });
+      setNewSize({ name: "", price: "", sale_price: "" });
     }
   };
 
@@ -757,6 +798,25 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
             placeholder="0.00"
             required
           />
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={Boolean(formData.on_sale)}
+                onChange={(e) => setFormData({ ...formData, on_sale: e.target.checked })}
+              />
+              <span className="text-sm">On Sale</span>
+            </label>
+            <Input
+              label="Sale Price (optional)"
+              type="number"
+              step="0.01"
+              value={formData.sale_price}
+              onChange={(e) => setFormData({ ...formData, sale_price: e.target.value })}
+              placeholder="0.00"
+              disabled={!formData.on_sale}
+            />
+          </div>
         </div>
 
 
@@ -830,7 +890,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
                   onClick={() =>
                     setFormData({
                       ...formData,
-                      sizes: template.names.map((name) => ({ name, price: 0 })),
+                      sizes: template.names.map((name) => ({ name, price: "", sale_price: undefined })),
                     })
                   }
                   className="px-3 py-1 text-xs rounded-full border border-accent/30 text-accent hover:bg-accent/5 transition-colors"
@@ -850,14 +910,28 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
                 <Input
                   type="number"
                   step="0.01"
-                  value={size.price || ""}
+                  value={size.price ?? ""}
                   onChange={(e) => {
                     const updated = [...formData.sizes];
-                    updated[index] = { ...size, price: parseFloat(e.target.value) || 0 };
+                    updated[index] = { ...size, price: e.target.value };
                     setFormData({ ...formData, sizes: updated });
                   }}
                   placeholder="Price"
                   className="w-24"
+                />
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={typeof size.sale_price !== 'undefined' ? String(size.sale_price) : ""}
+                  onChange={(e) => {
+                    const updated = [...formData.sizes];
+                    const val = e.target.value;
+                    updated[index] = { ...size, sale_price: val === "" ? undefined : val };
+                    setFormData({ ...formData, sizes: updated });
+                  }}
+                  placeholder="Sale"
+                  className="w-24"
+                  disabled={!formData.on_sale}
                 />
                 <button
                   type="button"
@@ -883,6 +957,14 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
               onChange={(e) =>
                 setNewSize({ ...newSize, price: e.target.value })
               }
+            />
+            <Input
+              placeholder="Sale (optional)"
+              type="number"
+              step="0.01"
+              value={newSize.sale_price}
+              onChange={(e) => setNewSize({ ...newSize, sale_price: e.target.value })}
+              disabled={!formData.on_sale}
             />
             <Button type="button" onClick={addSize} variant="outline">
               Add
