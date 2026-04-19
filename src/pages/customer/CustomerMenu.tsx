@@ -84,6 +84,7 @@ const CustomerMenu: React.FC = () => {
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [showItemModal, setShowItemModal] = useState(false);
   const [lastOrder, setLastOrder] = useState<any | null>(null);
+  const [copiedCoupon, setCopiedCoupon] = useState<string | null>(null);
   // Callback to update lastOrder instantly from CheckoutModal
   const handleOrderPlaced = useCallback((orderObj: any) => {
     setLastOrder(orderObj);
@@ -194,6 +195,18 @@ const CustomerMenu: React.FC = () => {
 
     console.log('[CustomerMenu] Restaurant loaded:', data);
     setRestaurant(data);
+  };
+
+  const copyCode = async (code: string) => {
+    try {
+      if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code);
+        setCopiedCoupon(code);
+        setTimeout(() => setCopiedCoupon(null), 2000);
+      }
+    } catch (err) {
+      console.error('Failed to copy code', err);
+    }
   };
 
   const getCategoryName = (item: MenuItem): string | undefined => {
@@ -476,19 +489,16 @@ const CustomerMenu: React.FC = () => {
                       const remaining = Math.max(0, threshold - cartSubtotal);
                       return (
                         <div key={c.id} className="flex items-center gap-2 bg-white/5 px-3 py-2 rounded">
-                          <span className="text-sm text-text inline-block">
-                            <strong className="text-accent">{percent}% OFF</strong> — <strong className="uppercase">{c.code}</strong>
-                            {threshold > 0 ? ` ${t('menu.promoMessage', { threshold: formatCurrency(threshold), percent })}` : ''}
+                          <span className="text-sm text-text inline-block w-full">
+                            <strong className="text-accent">{percent}% OFF</strong>
+                            {threshold > 0 && ` ${t('menu.promoMessage', { threshold: formatCurrency(threshold), percent })}`}
+                            {threshold > 0 && remaining > 0 ? (
+                              <span className="text-text-secondary"> · {t('menu.promoNeedMore', { amount: formatCurrency(remaining) })}</span>
+                            ) : threshold > 0 ? (
+                              <span className="text-success"> · {t('menu.promoUnlocked', 'You have unlocked the discount!')}</span>
+                            ) : null}
+                            <span className="text-xs text-text-secondary"> · Use <strong className="uppercase">{c.code}</strong> at checkout.</span>
                           </span>
-                          {threshold > 0 && (
-                            <span className="text-sm font-medium">
-                              {remaining > 0 ? (
-                                <span className="text-text-secondary">{t('menu.promoNeedMore', { amount: formatCurrency(remaining) })}</span>
-                              ) : (
-                                <span className="text-success">{t('menu.promoUnlocked', 'You have unlocked the discount!')}</span>
-                              )}
-                            </span>
-                          )}
                         </div>
                       );
                     }
@@ -499,19 +509,27 @@ const CustomerMenu: React.FC = () => {
                     const remaining = Math.max(0, threshold - cartSubtotal);
                     return (
                       <div key={c.id} className="flex items-center gap-2 bg-white/5 px-3 py-2 rounded">
-                        <span className="text-sm text-text inline-block">
-                          <strong className="text-accent">{formatCurrency(amount)} OFF</strong> — <strong className="uppercase">{c.code}</strong>
-                          {threshold > 0 ? ` ${t('menu.promoMessage', { threshold: formatCurrency(threshold), percent: '' })}` : ''}
+                        <span className="text-sm text-text inline-block w-full">
+                          <strong className="text-accent">{formatCurrency(amount)} OFF</strong>
+                          {threshold > 0 && ` ${t('menu.promoMessage', { threshold: formatCurrency(threshold), percent: '' })}`}
+                          {threshold > 0 && remaining > 0 ? (
+                            <span className="text-text-secondary"> · {t('menu.promoNeedMore', { amount: formatCurrency(remaining) })}</span>
+                          ) : threshold > 0 ? (
+                            <span className="text-success"> · {t('menu.promoUnlocked', 'You have unlocked the discount!')}</span>
+                          ) : null}
+                          <span className="text-xs text-text-secondary"> · Use {copiedCoupon === c.code ? (
+                            <span className="inline-block font-bold text-red-600 ml-1">{t('menu.copied', 'Copied')}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => copyCode(c.code)}
+                              className="inline-block font-bold text-red-600 uppercase ml-1"
+                              aria-label={`Copy coupon code ${c.code}`}
+                            >
+                              {c.code}
+                            </button>
+                          )} at checkout.</span>
                         </span>
-                        {threshold > 0 && (
-                          <span className="text-sm font-medium">
-                            {remaining > 0 ? (
-                              <span className="text-text-secondary">{t('menu.promoNeedMore', { amount: formatCurrency(remaining) })}</span>
-                            ) : (
-                              <span className="text-success">{t('menu.promoUnlocked', 'You have unlocked the discount!')}</span>
-                            )}
-                          </span>
-                        )}
                       </div>
                     );
                   })}
@@ -1148,6 +1166,15 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [couponData, setCouponData] = useState<any | null>(null);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
 
+  useEffect(() => {
+    // Auto-fill and apply coupon if provided when modal opens
+    const tryApply = async () => {
+      // @ts-ignore - initialCouponCode comes from props
+      const initial = (arguments && (arguments as any)[0]) || null;
+    };
+    // handled below by prop-based effect
+  }, []);
+
   const deliveryEnabled = restaurant?.delivery_enabled ?? false;
   const deliveryTiers: { label: string; max_km: number; fee: number }[] = restaurant?.delivery_tiers ?? [];
   const freeDeliveryAbove = Number(restaurant?.free_delivery_above ?? 0);
@@ -1638,11 +1665,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   }
                 }}
               >
-                {t('checkout.apply')}
+                {t('Apply')}
               </Button>
             </div>
             {couponApplied && couponData && (
-              <div className="text-sm text-success">{t('checkout.couponApplied', { code: couponData.code })}</div>
+              <div className="text-sm text-success">{t('Coupon Applied', { code: couponData.code })}</div>
             )}
           </div>
 

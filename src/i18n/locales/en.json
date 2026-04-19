@@ -13,7 +13,7 @@
         "basePrice": "Base Price",
         "sizes": "Sizes",
         "promoMessage": "Spend over {{threshold}} to unlock this Offer.",
-        "promoNeedMore": "You need Only {{amount}} more to unlock",
+        "promoNeedMore": " {{amount}} more to unlock",
         "promoUnlocked": "You have unlocked the discount!"
     },
     "cart": {
