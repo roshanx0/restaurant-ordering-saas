@@ -441,6 +441,9 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
     sizes: [] as { name: string; price: string; sale_price?: string }[],
     addons: [] as { name: string; price: number }[],
     translations: {} as Record<string, { name?: string; description?: string }>,
+    discount_percent: "", // Added discount_percent to formData
+    discount_amount: "", // Initialize discount_amount
+    discount_mode: "", // 'percent' | 'amount' - selection for discount type
   });
 
   const [newSize, setNewSize] = useState({ name: "", price: "", sale_price: "" });
@@ -457,6 +460,9 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         sale_price: item.sale_price ? String(item.sale_price) : "",
         image_url: item.image_url || "",
         is_available: item.is_available,
+        discount_percent: "", // Initialize discount_percent for edit mode
+        discount_amount: "", // Initialize discount_amount for edit mode
+        discount_mode: "",
         sizes: (item.sizes || []).map((s: any) => ({
           name: s.name,
           price: s.price !== undefined && s.price !== null ? String(s.price) : "",
@@ -478,6 +484,9 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
         sizes: [],
         addons: [],
         translations: {},
+        discount_percent: "", // Initialize discount_percent for add mode
+        discount_amount: "", // Initialize discount_amount for add mode
+        discount_mode: "",
       });
     }
     setShowNewCategory(false);
@@ -524,6 +533,8 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
 
     setLoading(true);
 
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+
     const menuItemData = {
       restaurant_id: user.restaurant_id,
       name: formData.name,
@@ -566,6 +577,34 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       });
       setNewSize({ name: "", price: "", sale_price: "" });
     }
+  };
+
+  const applyDiscountToPrices = (percentStr: string, baseOverride?: string) => {
+    const p = parseFloat(percentStr);
+    if (isNaN(p) || p <= 0 || p >= 100) return;
+    const base = parseFloat((baseOverride !== undefined ? baseOverride : formData.base_price) || "0");
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const itemSale = round2(base * (1 - p / 100));
+    const updatedSizes = formData.sizes.map((s) => {
+      const sizePrice = s.price !== undefined && s.price !== "" ? parseFloat(String(s.price)) : base;
+      const sp = round2(sizePrice * (1 - p / 100));
+      return { ...s, sale_price: String(sp) };
+    });
+    setFormData({ ...formData, sale_price: String(itemSale), sizes: updatedSizes, discount_percent: percentStr, discount_mode: 'percent' });
+  };
+
+  const applyAmountToPrices = (amountStr: string, baseOverride?: string) => {
+    const a = parseFloat(amountStr);
+    if (isNaN(a) || a <= 0) return;
+    const base = parseFloat((baseOverride !== undefined ? baseOverride : formData.base_price) || "0");
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const itemSale = round2(Math.max(0, base - a));
+    const updatedSizes = formData.sizes.map((s) => {
+      const sizePrice = s.price !== undefined && s.price !== "" ? parseFloat(String(s.price)) : base;
+      const sp = round2(Math.max(0, sizePrice - a));
+      return { ...s, sale_price: String(sp) };
+    });
+    setFormData({ ...formData, sale_price: String(itemSale), sizes: updatedSizes, discount_amount: amountStr, discount_mode: 'amount' });
   };
 
   const removeSize = (index: number) => {
@@ -792,30 +831,96 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
             type="number"
             step="0.01"
             value={formData.base_price}
-            onChange={(e) =>
-              setFormData({ ...formData, base_price: e.target.value })
-            }
+            onChange={(e) => {
+              const val = e.target.value;
+              setFormData({ ...formData, base_price: val });
+              if (formData.discount_mode === 'percent' && formData.discount_percent) {
+                applyDiscountToPrices(formData.discount_percent, val);
+              }
+              if (formData.discount_mode === 'amount' && formData.discount_amount) {
+                applyAmountToPrices(formData.discount_amount, val);
+              }
+            }}
             placeholder="0.00"
             required
           />
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={Boolean(formData.on_sale)}
-                onChange={(e) => setFormData({ ...formData, on_sale: e.target.checked })}
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.on_sale)}
+                  onChange={(e) => setFormData({ ...formData, on_sale: e.target.checked })}
+                />
+                <span className="text-sm">On Sale</span>
+              </label>
+            </div>
+
+            <div>
+              <Input
+                label="Manual Sale Price (optional)"
+                type="number"
+                step="0.01"
+                value={formData.sale_price}
+                onChange={(e) => setFormData({ ...formData, sale_price: e.target.value })}
+                placeholder="0.00"
+                disabled={!formData.on_sale}
               />
-              <span className="text-sm">On Sale</span>
-            </label>
-            <Input
-              label="Sale Price (optional)"
-              type="number"
-              step="0.01"
-              value={formData.sale_price}
-              onChange={(e) => setFormData({ ...formData, sale_price: e.target.value })}
-              placeholder="0.00"
-              disabled={!formData.on_sale}
-            />
+              <p className="text-xs text-text-secondary mt-1">Optional manual override. Applying a discount will overwrite these computed sale prices.</p>
+            </div>
+
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <label className="label mr-2">Discount Type</label>
+                <select
+                  value={formData.discount_mode}
+                  onChange={(e) => {
+                    const mode = e.target.value as string;
+                    setFormData({ ...formData, discount_mode: mode });
+                    if (mode === 'percent' && formData.discount_percent) applyDiscountToPrices(formData.discount_percent);
+                    if (mode === 'amount' && formData.discount_amount) applyAmountToPrices(formData.discount_amount);
+                  }}
+                  disabled={!formData.on_sale}
+                  className="input w-40"
+                >
+                  <option value="">None</option>
+                  <option value="percent">Percent</option>
+                  <option value="amount">Amount</option>
+                </select>
+              </div>
+
+              {formData.discount_mode === 'percent' && (
+                <Input
+                  label="Discount (%)"
+                  type="number"
+                  step="0.1"
+                  value={formData.discount_percent}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData({ ...formData, discount_percent: val, discount_mode: 'percent' });
+                    applyDiscountToPrices(val);
+                  }}
+                  placeholder="e.g., 20"
+                  disabled={!formData.on_sale}
+                />
+              )}
+
+              {formData.discount_mode === 'amount' && (
+                <Input
+                  label="Discount Amount"
+                  type="number"
+                  step="0.01"
+                  value={formData.discount_amount}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData({ ...formData, discount_amount: val, discount_mode: 'amount' });
+                    applyAmountToPrices(val);
+                  }}
+                  placeholder="e.g., 1.50"
+                  disabled={!formData.on_sale}
+                />
+              )}
+            </div>
           </div>
         </div>
 
@@ -908,6 +1013,8 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
               >
                 <span className="text-text flex-1">{size.name}</span>
                 <Input
+                  label="Price"
+                  aria-label={`Price for ${size.name}`}
                   type="number"
                   step="0.01"
                   value={size.price ?? ""}
@@ -920,6 +1027,8 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
                   className="w-24"
                 />
                 <Input
+                  label="Sale Price"
+                  aria-label={`Sale price for ${size.name}`}
                   type="number"
                   step="0.01"
                   value={typeof size.sale_price !== 'undefined' ? String(size.sale_price) : ""}
@@ -929,7 +1038,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
                     updated[index] = { ...size, sale_price: val === "" ? undefined : val };
                     setFormData({ ...formData, sizes: updated });
                   }}
-                  placeholder="Sale"
+                  placeholder="Sale Price"
                   className="w-24"
                   disabled={!formData.on_sale}
                 />

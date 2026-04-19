@@ -851,7 +851,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                         return (
                           <>
                             <span className="line-through text-text-secondary mr-2">{formatCurrency(priceNum)}</span>
-                            <span className="text-accent font-bold">{formatCurrency(saleNum)}</span>
+                            <span className="text-accent font-bold"><span className="mr-1 text-xs font-semibold">Sale</span>{formatCurrency(saleNum)}</span>
                           </>
                         );
                       }
