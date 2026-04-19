@@ -219,6 +219,7 @@ const CustomerMenu: React.FC = () => {
   };
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + item.itemTotal * item.quantity, 0);
 
   const handleItemClick = (item: MenuItem) => {
     setSelectedItem(item);
@@ -373,8 +374,33 @@ const CustomerMenu: React.FC = () => {
           )}
         </div>
 
+        {/* Promotion banner: show if restaurant provides promotion info */}
+        {(() => {
+          const promo = restaurant?.payment_info?.promotion || restaurant?.promotion;
+          if (!promo || !promo.threshold || !promo.percent) return null;
+          const threshold = Number(promo.threshold);
+          const percent = Number(promo.percent);
+          const remaining = Math.max(0, threshold - cartSubtotal);
+          return (
+            <div className="w-full px-4 mt-3 flex justify-center">
+              <div className="inline-flex items-center gap-3 flex-wrap px-4 py-2 rounded-lg border border-accent/20 bg-gradient-to-r from-accent/10 via-accent/5 to-accent/10 max-w-full justify-center text-center">
+                <span className="text-sm text-text inline-block">
+                  <strong className="text-accent">{percent}% OFF Offer: </strong> {t('menu.promoMessage', { threshold: formatCurrency(threshold), percent })}
+                </span>
+                <span className="text-sm font-medium">
+                  {remaining > 0 ? (
+                    <span className="text-text-secondary">{t('menu.promoNeedMore', { amount: formatCurrency(remaining) })}</span>
+                  ) : (
+                    <span className="text-success">{t('menu.promoUnlocked', 'You have unlocked the discount!')}</span>
+                  )}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Search + Category Tabs */}
-        <div className="border-t">
+        <div >
           <div className="max-w-screen-lg mx-auto px-4">
             <div className="flex items-center gap-2 py-2 overflow-x-auto scrollbar-hide">
               <div className="relative flex-shrink-0">

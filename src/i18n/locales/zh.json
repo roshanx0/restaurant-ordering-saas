@@ -9,7 +9,10 @@
         "noItems": "未找到菜品",
         "notAvailable": "暂不供应",
         "add": "加入",
-        "closedToday": "今日休息"
+        "closedToday": "今日休息",
+        "promoMessage": "解锁 {{percent}}% 折扣 — 订单满 {{threshold}}",
+        "promoNeedMore": "仅差 {{amount}} 即可解锁",
+        "promoUnlocked": "您已获得折扣！"
     },
     "cart": {
         "title": "购物车",

@@ -11,7 +11,10 @@
         "add": "ADD",
         "closedToday": "Closed Today",
         "basePrice": "Base Price",
-        "sizes": "Sizes"
+        "sizes": "Sizes",
+        "promoMessage": "Spend over {{threshold}} to unlock {{percent}}% off.",
+        "promoNeedMore": "You need Only {{amount}} more to unlock",
+        "promoUnlocked": "You have unlocked the discount!"
     },
     "cart": {
         "title": "Your Cart",

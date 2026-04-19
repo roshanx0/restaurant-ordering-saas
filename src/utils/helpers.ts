@@ -21,7 +21,12 @@ export const formatCurrency = (amount: number | undefined | null): string => {
   if (amount === undefined || amount === null || isNaN(amount)) {
     return `${APP_CONFIG.defaultCurrency}0.00`;
   }
-  return `${APP_CONFIG.defaultCurrency}${amount.toFixed(2)}`;
+  // Use locale-aware grouping (commas) and fixed two decimal places
+  const formatted = amount.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${APP_CONFIG.defaultCurrency}${formatted}`;
 };
 
 /**
