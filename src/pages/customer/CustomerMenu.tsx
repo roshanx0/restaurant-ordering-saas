@@ -429,13 +429,25 @@ const CustomerMenu: React.FC = () => {
               )}
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-500">
                 {restaurant.address && (
-                  <span className="flex items-center gap-1">
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      restaurant.address + (restaurant.city ? `, ${restaurant.city}` : "")
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 hover:text-accent transition-colors"
+                  >
                     <MapPin className="w-3 h-3" />
                     {restaurant.address}{restaurant.city ? `, ${restaurant.city}` : ''}
-                  </span>
+                  </a>
                 )}
                 {restaurant.phone && (
-                  <a href={`tel:${restaurant.phone}`} className="flex items-center gap-1 hover:text-accent transition-colors">
+                  <a
+                    href={`tel:${restaurant.phone}`}
+                    aria-label={`Call ${restaurant.phone}`}
+                    title={`Call ${restaurant.phone}`}
+                    className="flex items-center gap-1 hover:text-accent transition-colors"
+                  >
                     <Phone className="w-3 h-3" />
                     {restaurant.phone}
                   </a>
