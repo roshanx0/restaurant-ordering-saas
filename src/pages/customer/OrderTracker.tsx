@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { subscribeToOrder, getOrderByNumber } from "../../services/restaurantService";
 
 interface Props {
-    restaurantId: string;
-    orderNumber: string;
+    restaurantId?: string;
+    orderNumber?: string;
     onUpdate?: (order: any) => void;
 }
 
@@ -33,7 +33,7 @@ const OrderTracker: React.FC<Props> = ({ restaurantId, orderNumber, onUpdate }) 
         let sub: any = null;
         try {
             console.debug("OrderTracker: subscribing", { restaurantId, orderNumber });
-            sub = subscribeToOrder(restaurantId, orderNumber, (o, source) => {
+            sub = subscribeToOrder(restaurantId as string, orderNumber as string, (o, source) => {
                 console.debug("OrderTracker: update received", o, source);
                 setLoading(false);
 
@@ -169,7 +169,7 @@ const OrderTracker: React.FC<Props> = ({ restaurantId, orderNumber, onUpdate }) 
         const remaining = Math.max(0, Math.round((target.getTime() - now.getTime()) / 60000));
 
         if (remaining <= 0) return t('orderTracker.arrivingSoon', 'Arriving soon');
-        return t('orderTracker.eta', { minutes: remaining }, { defaultValue: `${remaining} min` });
+        return t('orderTracker.eta', { minutes: remaining, defaultValue: `${remaining} min` });
     }, [order, t]);
 
     if (loading) {

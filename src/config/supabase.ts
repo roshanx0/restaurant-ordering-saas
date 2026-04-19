@@ -61,6 +61,7 @@ export interface Restaurant {
     wechat_qr_url?: string;
     wechat_note?: string;
     enabled_methods?: string[];
+    show_promo_banner?: boolean;
   };
   created_at: string;
   updated_at: string;
@@ -105,8 +106,9 @@ export interface MenuItem {
   image_url?: string;
   is_available: boolean;
   is_featured?: boolean;
-  sizes?: { name: string; price: number }[];
+  sizes?: { name: string; price: number; sale_price?: number }[];
   addons?: { name: string; price: number }[];
+
   translations?: Record<string, { name?: string; description?: string }>;
   created_at: string;
 }
@@ -126,6 +128,7 @@ export interface Order {
   subtotal: number;
   tax: number;
   discount?: number;
+  tip_amount?: number;
   total: number;
   status:
     | "pending"

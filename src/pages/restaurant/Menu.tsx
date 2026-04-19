@@ -20,6 +20,7 @@ import {
   createMenuCategory,
   deleteMenuCategory,
 } from "../../services/restaurantService";
+import { updateRestaurantSettings } from "../../services/restaurantService";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency } from "../../utils/helpers";
 import { supabase } from "../../config/supabase";
@@ -584,9 +585,6 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
     }
 
     setLoading(true);
-
-    const round2 = (n: number) => Math.round(n * 100) / 100;
-
     const menuItemData = {
       restaurant_id: user.restaurant_id,
       name: formData.name,

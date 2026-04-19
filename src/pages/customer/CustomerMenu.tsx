@@ -1178,14 +1178,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    // Auto-fill and apply coupon if provided when modal opens
-    const tryApply = async () => {
-      // @ts-ignore - initialCouponCode comes from props
-      const initial = (arguments && (arguments as any)[0]) || null;
-    };
-    // handled below by prop-based effect
-  }, []);
+  // previous auto-apply logic removed to avoid auto-applying coupons
 
   const deliveryEnabled = restaurant?.delivery_enabled ?? false;
   const deliveryTiers: { label: string; max_km: number; fee: number }[] = restaurant?.delivery_tiers ?? [];

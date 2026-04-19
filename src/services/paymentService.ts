@@ -6,6 +6,12 @@ export const createPaymentIntent = async (params: {
   restaurant_id: string;
   customer_name: string;
   customer_phone: string;
+  // optional metadata for server-side logging
+  subtotal?: number;
+  tax?: number;
+  delivery_fee?: number;
+  tip_amount?: number;
+  coupon_code?: string;
 }) => {
   const { data, error } = await supabase.functions.invoke(
     "create-payment-intent",
