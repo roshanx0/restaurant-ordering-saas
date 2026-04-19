@@ -33,7 +33,7 @@ const OrderTracker: React.FC<Props> = ({ restaurantId, orderNumber, onUpdate }) 
         let sub: any = null;
         try {
             console.debug("OrderTracker: subscribing", { restaurantId, orderNumber });
-            sub = subscribeToOrder(restaurantId as string, orderNumber as string, (o, source) => {
+            sub = subscribeToOrder(restaurantId, orderNumber, (o, source) => {
                 console.debug("OrderTracker: update received", o, source);
                 setLoading(false);
 
