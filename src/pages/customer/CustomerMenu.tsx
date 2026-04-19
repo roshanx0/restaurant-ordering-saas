@@ -31,6 +31,7 @@ import {
 import {
   subscribeToMenuItems,
   createOrder,
+  validateCoupon,
   getMenuCategories,
 } from "../../services/restaurantService";
 import OrderTracker from "./OrderTracker";
@@ -1367,7 +1368,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <Button
                 onClick={async () => {
                   if (!couponCode.trim()) return;
-                  const res = await validateCoupon(restaurantId, couponCode.trim());
+                  const res = await validateCoupon(restaurantId, couponCode.trim(), subtotal);
                   if (res && res.valid && res.coupon) {
                     setCouponApplied(true);
                     setCouponData(res.coupon);
@@ -1512,6 +1513,12 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div className="flex justify-between text-text-secondary text-sm">
                 <span>{t('checkout.tip')}</span>
                 <span>{formatCurrency(tipAmount)}</span>
+              </div>
+            )}
+            {discountAmount > 0 && (
+              <div className="flex justify-between text-text-secondary text-sm">
+                <span>{t('checkout.discount')}</span>
+                <span>-{formatCurrency(discountAmount)}</span>
               </div>
             )}
             <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">

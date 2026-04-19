@@ -228,6 +228,51 @@ export const createOrder = async (order: Partial<Order>) => {
   return { data, error };
 };
 
+// Validate a coupon for a restaurant. Returns { valid: boolean, coupon?: {...} }
+export const validateCoupon = async (
+  restaurantId: string,
+  code: string,
+  subtotal = 0 // subtotal in dollars
+) => {
+  try {
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .eq('restaurant_id', restaurantId)
+      .ilike('code', code)
+      .limit(1)
+      .single();
+
+    if (error || !data) return { valid: false };
+
+    const coupon: any = data;
+
+    // check active
+    if (!coupon.is_active) return { valid: false };
+
+    // check expiry
+    if (coupon.expires_at && new Date(coupon.expires_at) <= new Date()) return { valid: false };
+
+    // check min_amount (stored in cents) against subtotal (dollars)
+    if (coupon.min_amount && Number(coupon.min_amount) > Math.round(subtotal * 100)) return { valid: false };
+
+    // normalize amount values for client: convert cents -> dollars for 'amount' type
+    const normalized = { ...coupon };
+    if (normalized.type === 'amount') {
+      normalized.value = Number(normalized.value) / 100;
+      normalized.min_amount = Number(normalized.min_amount) / 100;
+    } else {
+      normalized.value = Number(normalized.value);
+      normalized.min_amount = Number(normalized.min_amount) / 100;
+    }
+
+    return { valid: true, coupon: normalized };
+  } catch (e) {
+    console.error('validateCoupon error', e);
+    return { valid: false };
+  }
+};
+
 // Get a single order by order_number
 export const getOrderByNumber = async (
   restaurantId: string,
