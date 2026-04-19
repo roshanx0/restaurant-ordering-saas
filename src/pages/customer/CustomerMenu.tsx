@@ -34,7 +34,7 @@ import {
   getMenuCategories,
 } from "../../services/restaurantService";
 import OrderTracker from "./OrderTracker";
-import { createPaymentIntent } from "../../services/paymentService";
+import { createPaymentIntent, validateCoupon } from "../../services/paymentService";
 import { stripePromise } from "../../config/stripe";
 import type { MenuItem, MenuCategory } from "../../config/supabase";
 import { formatCurrency, isValidPhone, getTranslatedField } from "../../utils/helpers";
@@ -409,7 +409,7 @@ const CustomerMenu: React.FC = () => {
           <div className="w-full text-left text-text font-medium mb-2">
             {t('orderSuccess.lastOrderBanner', 'You recently placed order')} <span className="font-bold text-accent">#{lastOrder.order_number}</span>
           </div>
-              <div className="w-full text-left text-sm text-text-secondary mb-2">
+          <div className="w-full text-left text-sm text-text-secondary mb-2">
             {lastOrder.created_at && (
               <div className="mb-1">
                 <span className="font-semibold">{t('checkout.placedAt', 'Placed at')}</span>: {new Date(lastOrder.created_at).toLocaleString()}
@@ -891,6 +891,12 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<string>("");
   const [clientSecret, setClientSecret] = useState<string>("");
   const [orderNumber, setOrderNumber] = useState<string>("");
+  const [tipPercent, setTipPercent] = useState<number | null>(null);
+  const [customTip, setCustomTip] = useState<string>("");
+  const [couponCode, setCouponCode] = useState<string>("");
+  const [couponApplied, setCouponApplied] = useState(false);
+  const [couponData, setCouponData] = useState<any | null>(null);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
 
   const deliveryEnabled = restaurant?.delivery_enabled ?? false;
   const deliveryTiers: { label: string; max_km: number; fee: number }[] = restaurant?.delivery_tiers ?? [];
@@ -907,7 +913,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
     ? (freeDeliveryAbove > 0 && subtotal >= freeDeliveryAbove ? 0 : tierFee)
     : 0;
   const tax = subtotal * 0.13; // 13% tax in Ontario
-  const total = subtotal + tax + deliveryFee;
+
+  // Compute tip amount from selected tipPercent or customTip
+  const parsedCustomTip = Number(customTip) || 0;
+  const tipAmount = tipPercent ? Math.round((subtotal * (tipPercent / 100)) * 100) / 100 : parsedCustomTip;
+  const total = Math.round(((subtotal + tax + deliveryFee + tipAmount - discountAmount) * 100)) / 100;
 
   const handleProceedToPayment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -959,6 +969,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
           restaurant_id: restaurantId,
           customer_name: customerName,
           customer_phone: customerPhone,
+          subtotal,
+          tax,
+          delivery_fee: deliveryFee,
+          tip_amount: tipAmount,
+          coupon_code: couponApplied && couponData ? couponData.code : undefined,
         });
         setClientSecret(secret);
         setStep("card");
@@ -1031,6 +1046,9 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       subtotal,
       tax,
       total,
+      tip_amount: tipAmount,
+      discount_amount: discountAmount,
+      coupon_code: couponApplied && couponData ? couponData.code : undefined,
       customer_notes: notes,
       payment_method: paymentMethod,
       payment_status: paymentStatus,
@@ -1307,6 +1325,77 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </div>
 
           {/* Order Summary */}
+          {/* Tip selector */}
+          <div className="bg-bg-subtle rounded-lg p-4 space-y-3">
+            <h4 className="font-semibold text-text mb-2">{t('checkout.tip', 'Tip')}</h4>
+            <div className="flex items-center gap-2 flex-wrap">
+              {[0, 10, 15, 20].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => { setTipPercent(p === 0 ? null : p); setCustomTip(''); }}
+                  className={`px-3 py-1 rounded-lg border-2 ${tipPercent === p || (p === 0 && tipPercent === null) ? 'border-accent bg-accent/10' : 'border-border'}`}
+                >
+                  {p === 0 ? t('checkout.noTip', 'No tip') : `${p}%`}
+                </button>
+              ))}
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={customTip}
+                  onChange={(e) => { setCustomTip(e.target.value); setTipPercent(null); }}
+                  placeholder={t('checkout.customTipPlaceholder', 'Custom amount')}
+                  className="input-field w-32"
+                />
+                <span className="text-sm text-text-secondary">{t('checkout.currency', 'CAD')}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Coupon input */}
+          <div className="bg-bg-subtle rounded-lg p-4 space-y-2">
+            <h4 className="font-semibold text-text mb-2">{t('checkout.coupon', 'Coupon')}</h4>
+            <div className="flex gap-2">
+              <input
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value)}
+                placeholder={t('checkout.couponPlaceholder', 'Enter code')}
+                className="input-field flex-1"
+              />
+              <Button
+                onClick={async () => {
+                  if (!couponCode.trim()) return;
+                  const res = await validateCoupon(restaurantId, couponCode.trim());
+                  if (res && res.valid && res.coupon) {
+                    setCouponApplied(true);
+                    setCouponData(res.coupon);
+                    // calculate discount immediately: percent or amount
+                    if (res.coupon.type === 'percent') {
+                      const discount = Math.round((subtotal * (res.coupon.value / 100)) * 100) / 100;
+                      setDiscountAmount(discount);
+                    } else {
+                      const discount = Number(res.coupon.value) || 0;
+                      setDiscountAmount(discount);
+                    }
+                  } else {
+                    setCouponApplied(false);
+                    setCouponData(null);
+                    setDiscountAmount(0);
+                    setError(t('checkout.invalidCoupon', 'Invalid or expired coupon'));
+                    setTimeout(() => setError(''), 3000);
+                  }
+                }}
+              >
+                {t('checkout.apply')}
+              </Button>
+            </div>
+            {couponApplied && couponData && (
+              <div className="text-sm text-success">{t('checkout.couponApplied', { code: couponData.code })}</div>
+            )}
+          </div>
+
           <div className="bg-bg-subtle rounded-lg p-4 space-y-2">
             <h4 className="font-semibold text-text mb-3">{t('checkout.orderSummary')}</h4>
             {cart.map((item, index) => (
@@ -1333,6 +1422,18 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="flex justify-between text-text-secondary">
                   <span>{t('checkout.deliveryFee')}</span>
                   <span>{formatCurrency(deliveryFee)}</span>
+                </div>
+              )}
+              {tipAmount > 0 && (
+                <div className="flex justify-between text-text-secondary">
+                  <span>{t('checkout.tip')}</span>
+                  <span>{formatCurrency(tipAmount)}</span>
+                </div>
+              )}
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-text-secondary">
+                  <span>{t('checkout.discount')}</span>
+                  <span>-{formatCurrency(discountAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-xl font-bold text-text pt-2 border-t border-border">
