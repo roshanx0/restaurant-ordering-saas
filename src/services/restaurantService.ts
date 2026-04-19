@@ -290,6 +290,27 @@ export const validateCoupon = async (
   }
 };
 
+// Fetch active coupons for a restaurant
+export const getActiveCoupons = async (restaurantId: string) => {
+  try {
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .eq('restaurant_id', restaurantId)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('getActiveCoupons error', error);
+      return [];
+    }
+    return data || [];
+  } catch (e) {
+    console.error('getActiveCoupons unexpected error', e);
+    return [];
+  }
+};
+
 // Get a single order by order_number
 export const getOrderByNumber = async (
   restaurantId: string,

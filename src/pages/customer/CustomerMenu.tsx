@@ -74,6 +74,7 @@ const CustomerMenu: React.FC = () => {
   const [restaurant, setRestaurant] = useState<any>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [menuCategories, setMenuCategories] = useState<MenuCategory[]>([]);
+  const [activeCoupons, setActiveCoupons] = useState<any[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -110,6 +111,33 @@ const CustomerMenu: React.FC = () => {
     if (restaurant?.id) {
       getMenuCategories(restaurant.id).then(setMenuCategories);
 
+      // load active coupons and subscribe to changes so promotion banner updates immediately
+      (async () => {
+        try {
+          const coupons = await (await import("../../services/restaurantService")).getActiveCoupons(restaurant.id);
+          setActiveCoupons(coupons || []);
+        } catch (e) {
+          console.error('failed to load coupons', e);
+        }
+      })();
+
+      // realtime subscription for coupons table changes for this restaurant
+      const couponChannel = (supabase as any)
+        .channel(`restaurant-coupons-${restaurant.id}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'coupons', filter: `restaurant_id=eq.${restaurant.id}` },
+          async () => {
+            try {
+              const coupons = await (await import("../../services/restaurantService")).getActiveCoupons(restaurant.id);
+              setActiveCoupons(coupons || []);
+            } catch (e) {
+              console.error('failed to refresh coupons', e);
+            }
+          }
+        )
+        .subscribe();
+
       const subscription = subscribeToMenuItems(restaurant.id, (data) => {
         setMenuItems(data);
         setLoading(false);
@@ -117,6 +145,7 @@ const CustomerMenu: React.FC = () => {
 
       return () => {
         subscription.unsubscribe();
+        try { couponChannel.unsubscribe(); } catch (e) { }
       };
     }
   }, [restaurant]);
@@ -401,13 +430,79 @@ const CustomerMenu: React.FC = () => {
 
         {/* Promotion banner: show if restaurant provides promotion info */}
         {(() => {
+          // Show all active, non-expired coupons (newest first)
+          const validCoupons = (activeCoupons || [])
+            .filter((c) => c && c.is_active && (!c.expires_at || new Date(c.expires_at) > new Date()))
+            .sort((a, b) => {
+              const ta = a?.created_at ? new Date(a.created_at).getTime() : 0;
+              const tb = b?.created_at ? new Date(b.created_at).getTime() : 0;
+              return tb - ta;
+            });
+
+          if (validCoupons.length > 0) {
+            return (
+              <div className="max-w-screen-lg mx-auto px-4 mt-3">
+                <div className="inline-flex items-center gap-3 flex-wrap px-4 py-2 rounded-lg border border-accent/20 bg-gradient-to-r from-accent/10 via-accent/5 to-accent/10 max-w-full justify-center text-center">
+                  {validCoupons.map((c: any) => {
+                    if (!c) return null;
+                    if (c.type === 'percent') {
+                      const percent = Number(c.value) || 0;
+                      const threshold = c.min_amount ? Number(c.min_amount) / 100 : 0;
+                      const remaining = Math.max(0, threshold - cartSubtotal);
+                      return (
+                        <div key={c.id} className="flex items-center gap-2 bg-white/5 px-3 py-2 rounded">
+                          <span className="text-sm text-text inline-block">
+                            <strong className="text-accent">{percent}% OFF</strong> — <strong className="uppercase">{c.code}</strong>
+                            {threshold > 0 ? ` ${t('menu.promoMessage', { threshold: formatCurrency(threshold), percent })}` : ''}
+                          </span>
+                          {threshold > 0 && (
+                            <span className="text-sm font-medium">
+                              {remaining > 0 ? (
+                                <span className="text-text-secondary">{t('menu.promoNeedMore', { amount: formatCurrency(remaining) })}</span>
+                              ) : (
+                                <span className="text-success">{t('menu.promoUnlocked', 'You have unlocked the discount!')}</span>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    // amount
+                    const amount = Number(c.value) / 100 || 0;
+                    const threshold = c.min_amount ? Number(c.min_amount) / 100 : 0;
+                    const remaining = Math.max(0, threshold - cartSubtotal);
+                    return (
+                      <div key={c.id} className="flex items-center gap-2 bg-white/5 px-3 py-2 rounded">
+                        <span className="text-sm text-text inline-block">
+                          <strong className="text-accent">{formatCurrency(amount)} OFF</strong> — <strong className="uppercase">{c.code}</strong>
+                          {threshold > 0 ? ` ${t('menu.promoMessage', { threshold: formatCurrency(threshold), percent: '' })}` : ''}
+                        </span>
+                        {threshold > 0 && (
+                          <span className="text-sm font-medium">
+                            {remaining > 0 ? (
+                              <span className="text-text-secondary">{t('menu.promoNeedMore', { amount: formatCurrency(remaining) })}</span>
+                            ) : (
+                              <span className="text-success">{t('menu.promoUnlocked', 'You have unlocked the discount!')}</span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          }
+
+          // Fallback to existing restaurant-level promo
           const promo = restaurant?.payment_info?.promotion || restaurant?.promotion;
           if (!promo || !promo.threshold || !promo.percent) return null;
           const threshold = Number(promo.threshold);
           const percent = Number(promo.percent);
           const remaining = Math.max(0, threshold - cartSubtotal);
           return (
-            <div className="w-full px-4 mt-3 flex justify-center">
+            <div className="max-w-screen-lg mx-auto px-4 mt-3">
               <div className="inline-flex items-center gap-3 flex-wrap px-4 py-2 rounded-lg border border-accent/20 bg-gradient-to-r from-accent/10 via-accent/5 to-accent/10 max-w-full justify-center text-center">
                 <span className="text-sm text-text inline-block">
                   <strong className="text-accent">{percent}% OFF Offer: </strong> {t('menu.promoMessage', { threshold: formatCurrency(threshold), percent })}

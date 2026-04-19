@@ -12,7 +12,7 @@
         "closedToday": "Closed Today",
         "basePrice": "Base Price",
         "sizes": "Sizes",
-        "promoMessage": "Spend over {{threshold}} to unlock {{percent}}% off.",
+        "promoMessage": "Spend over {{threshold}} to unlock this Offer.",
         "promoNeedMore": "You need Only {{amount}} more to unlock",
         "promoUnlocked": "You have unlocked the discount!"
     },
