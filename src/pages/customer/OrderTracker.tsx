@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { subscribeToOrder, getOrderByNumber } from "../../services/restaurantService";
 
 interface Props {
-    restaurantId?: string;
-    orderNumber?: string;
+    restaurantId: string;
+    orderNumber: string;
     onUpdate?: (order: any) => void;
 }
 
@@ -39,7 +39,8 @@ const OrderTracker: React.FC<Props> = ({ restaurantId, orderNumber, onUpdate }) 
 
                 // If this is a realtime event and it's a final status, mark it so polling can stop
                 const finalStatuses = ['completed', 'cancelled'];
-                if (source === 'realtime' && finalStatuses.includes(o?.status)) {
+                const eventStatus = o?.status;
+                if (source === 'realtime' && eventStatus && finalStatuses.includes(eventStatus)) {
                     receivedRealtime.current = true;
                 }
 
