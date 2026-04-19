@@ -66,6 +66,42 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
     hex: "#DB2777",
     rgb: "219 39 119",
   },
+  ocean: {
+    name: "ocean",
+    label: "Ocean Blue",
+    hex: "#0EA5E9",
+    rgb: "14 165 233",
+  },
+  chocolate: {
+    name: "chocolate",
+    label: "Chocolate Brown",
+    hex: "#8B5E3C",
+    rgb: "139 94 60",
+  },
+  coral: {
+    name: "coral",
+    label: "Coral",
+    hex: "#FF6B6B",
+    rgb: "255 107 107",
+  },
+  navy: {
+    name: "navy",
+    label: "Navy",
+    hex: "#0B3D91",
+    rgb: "11 61 145",
+  },
+  mustard: {
+    name: "mustard",
+    label: "Mustard",
+    hex: "#D4A017",
+    rgb: "212 160 23",
+  },
+  olive: {
+    name: "olive",
+    label: "Olive",
+    hex: "#2F6B3A",
+    rgb: "47 107 58",
+  },
 };
 
 export const getThemePreset = (presetName?: string): ThemePreset => {
