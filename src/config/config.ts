@@ -9,9 +9,9 @@ export const SUPABASE_ANON_KEY =
 
 // Application Configuration
 export const APP_CONFIG = {
-  appName: "FoodOrder",
-  defaultCurrency: "₹",
-  taxRate: 0.05, // 5% GST
+  appName: "EasyTreatOnMe",
+  defaultCurrency: "$",
+  taxRate: 0.13, // 13% GST
   orderPrefix: "ORD",
 
   // Subscription plans
@@ -41,7 +41,7 @@ export const APP_CONFIG = {
     },
     pro: {
       name: "Pro",
-      price: 599,
+      price: 399,
       duration: "per month",
       features: [
         "Everything in Starter",

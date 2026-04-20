@@ -59,6 +59,12 @@ CREATE TABLE IF NOT EXISTS restaurants (
   internal_notes TEXT,
   block_reason TEXT,
   trial_ends_at TIMESTAMPTZ,
+  delivery_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  free_delivery_above DECIMAL(10, 2) NOT NULL DEFAULT 0 CHECK (free_delivery_above >= 0),
+  min_delivery_order DECIMAL(10, 2) NOT NULL DEFAULT 0 CHECK (min_delivery_order >= 0),
+  delivery_tiers JSONB NOT NULL DEFAULT '[{"label":"Nearby (0-2 km)","max_km":2,"fee":5},{"label":"Medium (2-5 km)","max_km":5,"fee":8},{"label":"Far (5-8 km)","max_km":8,"fee":12}]'::jsonb,
+  payment_info JSONB DEFAULT '{}'::jsonb,
+  last_discount_pref JSONB DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -66,6 +72,7 @@ CREATE TABLE IF NOT EXISTS restaurants (
 -- 3. Users (Restaurant owners & staff)
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  auth_id UUID UNIQUE,  -- Links to Supabase auth.users.id for RLS
   restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
@@ -115,10 +122,13 @@ CREATE TABLE IF NOT EXISTS orders (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
   order_number TEXT NOT NULL,
-  order_type TEXT NOT NULL CHECK (order_type IN ('qr', 'counter', 'phone', 'table')),
+  order_type TEXT NOT NULL CHECK (order_type IN ('qr', 'counter', 'phone', 'table', 'pickup', 'delivery')),
   table_number TEXT,
   customer_name TEXT,
   customer_phone TEXT,
+  delivery_address TEXT,
+  delivery_fee DECIMAL(10, 2) NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
+  estimated_pickup_time TEXT,
   items JSONB NOT NULL,
   subtotal DECIMAL(10, 2) NOT NULL CHECK (subtotal >= 0),
   tax DECIMAL(10, 2) NOT NULL DEFAULT 0 CHECK (tax >= 0),
@@ -143,6 +153,7 @@ CREATE TABLE IF NOT EXISTS orders (
 -- 7. Admin Users
 CREATE TABLE IF NOT EXISTS admin_users (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  auth_id UUID UNIQUE,  -- Links to Supabase auth.users.id for RLS
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   name TEXT,
@@ -221,18 +232,18 @@ CREATE TRIGGER update_admin_users_updated_at BEFORE UPDATE ON admin_users FOR EA
 CREATE OR REPLACE FUNCTION generate_order_number()
 RETURNS TRIGGER AS $$
 DECLARE
-  today_date TEXT;
+  ts_string TEXT;
   order_count INTEGER;
+  rest_name TEXT;
 BEGIN
-  today_date := TO_CHAR(CURRENT_DATE, 'YYYYMMDD');
-  
+  ts_string := TO_CHAR(NOW(), 'YYYYMMDDHH24MISS');
+  SELECT name INTO rest_name FROM restaurants WHERE id = NEW.restaurant_id;
+  rest_name := UPPER(REPLACE(rest_name, ' ', ''));
   SELECT COUNT(*) + 1 INTO order_count
   FROM orders
   WHERE restaurant_id = NEW.restaurant_id
-    AND DATE(created_at) = CURRENT_DATE;
-  
-  NEW.order_number := today_date || '-' || LPAD(order_count::TEXT, 3, '0');
-  
+    AND TO_CHAR(created_at, 'YYYYMMDD') = TO_CHAR(NOW(), 'YYYYMMDD');
+  NEW.order_number := rest_name || '-' || ts_string || '-' || LPAD(order_count::TEXT, 3, '0');
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -303,6 +314,9 @@ END;
 $$;
 
 -- Create Restaurant (Admin function)
+-- NOTE: This creates the restaurant + user records.
+-- The Supabase Auth user is created on the frontend via supabase.auth.signUp(),
+-- then auth_id is linked via update_user_auth_id() after first login.
 CREATE OR REPLACE FUNCTION admin_create_restaurant(
   p_request_id UUID,
   p_restaurant_name TEXT,
@@ -353,6 +367,22 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
+-- Link Supabase Auth user to app user (called after login/signup)
+CREATE OR REPLACE FUNCTION update_user_auth_id(
+  p_user_email TEXT,
+  p_auth_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  UPDATE users SET auth_id = p_auth_id WHERE email = LOWER(p_user_email) AND auth_id IS NULL;
+  UPDATE admin_users SET auth_id = p_auth_id WHERE email = LOWER(p_user_email) AND auth_id IS NULL;
+  RETURN TRUE;
+END;
+$$;
+
 -- Toggle Restaurant Status (Admin function)
 CREATE OR REPLACE FUNCTION admin_toggle_restaurant_status(
   p_restaurant_id UUID,
@@ -400,10 +430,59 @@ GRANT EXECUTE ON FUNCTION restaurant_login TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION admin_create_restaurant TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION admin_toggle_restaurant_status TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION admin_reject_request TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION update_user_auth_id TO anon, authenticated;
+
+-- Public Order Creation (bypasses RLS for anonymous customers)
+CREATE OR REPLACE FUNCTION public_create_order(p_order JSONB)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  INSERT INTO orders (
+    restaurant_id, order_type, table_number, delivery_address, delivery_fee,
+    estimated_pickup_time, customer_name, customer_phone, items,
+    subtotal, tax, discount, tip_amount, coupon_code, total, customer_notes, payment_method,
+    payment_status, payment_transaction_id
+  ) VALUES (
+    (p_order->>'restaurant_id')::UUID,
+    p_order->>'order_type',
+    p_order->>'table_number',
+    p_order->>'delivery_address',
+    COALESCE((p_order->>'delivery_fee')::DECIMAL, 0),
+    p_order->>'estimated_pickup_time',
+    p_order->>'customer_name',
+    p_order->>'customer_phone',
+    p_order->'items',
+    (p_order->>'subtotal')::DECIMAL,
+    (p_order->>'tax')::DECIMAL,
+    COALESCE((p_order->>'discount_amount')::DECIMAL, (p_order->>'discount')::DECIMAL, 0),
+    COALESCE((p_order->>'tip_amount')::DECIMAL, 0),
+    NULLIF(p_order->>'coupon_code',''),
+    (p_order->>'total')::DECIMAL,
+    p_order->>'customer_notes',
+    p_order->>'payment_method',
+    COALESCE(p_order->>'payment_status', 'pending'),
+    p_order->>'payment_transaction_id'
+  )
+  RETURNING to_jsonb(orders.*) INTO v_result;
+  
+  RETURN v_result;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public_create_order TO anon, authenticated;
 
 -- =====================================================
 -- ROW LEVEL SECURITY (RLS)
 -- =====================================================
+-- Strategy: Use auth.uid() linked via users.auth_id for multi-tenant isolation.
+-- Authenticated restaurant owners can only access their own restaurant's data.
+-- Anonymous users (customers) can view menus and place orders.
+-- Admin operations use SECURITY DEFINER functions to bypass RLS.
+
 ALTER TABLE registration_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE restaurants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
@@ -413,16 +492,74 @@ ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 
--- Public policies (for customer ordering)
-CREATE POLICY "Public can view available menu items" ON menu_items FOR SELECT USING (is_available = TRUE);
-CREATE POLICY "Public can view active restaurants" ON restaurants FOR SELECT USING (is_active = TRUE AND status = 'active');
-CREATE POLICY "Public can create orders" ON orders FOR INSERT WITH CHECK (TRUE);
+-- Helper: Get restaurant_id for the current authenticated user
+CREATE OR REPLACE FUNCTION get_my_restaurant_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+AS $$
+  SELECT restaurant_id FROM users WHERE auth_id = auth.uid() LIMIT 1;
+$$;
 
--- Restaurant policies (owners manage their data)
-CREATE POLICY "Restaurant owners can view their restaurant" ON restaurants FOR SELECT USING (auth.uid()::text IN (SELECT id::text FROM users WHERE restaurant_id = restaurants.id));
-CREATE POLICY "Restaurant owners can update their restaurant" ON restaurants FOR UPDATE USING (auth.uid()::text IN (SELECT id::text FROM users WHERE restaurant_id = restaurants.id));
-CREATE POLICY "Restaurant owners can manage menu" ON menu_items FOR ALL USING (auth.uid()::text IN (SELECT id::text FROM users WHERE restaurant_id = menu_items.restaurant_id));
-CREATE POLICY "Restaurant owners can manage orders" ON orders FOR ALL USING (auth.uid()::text IN (SELECT id::text FROM users WHERE restaurant_id = orders.restaurant_id));
+-- === Registration Requests ===
+-- Anyone can submit a registration request
+CREATE POLICY "Anyone can insert registration requests" ON registration_requests FOR INSERT WITH CHECK (TRUE);
+-- Authenticated admins can read all requests (via SECURITY DEFINER RPCs mostly)
+CREATE POLICY "Authenticated can view registration requests" ON registration_requests FOR SELECT TO authenticated USING (TRUE);
+
+-- === Restaurants ===
+-- Public: customers can view active restaurants
+CREATE POLICY "Public can view active restaurants" ON restaurants FOR SELECT USING (is_active = TRUE AND status = 'active');
+-- Owners: can view and update their own restaurant
+CREATE POLICY "Owners can view own restaurant" ON restaurants FOR SELECT TO authenticated
+  USING (id = get_my_restaurant_id());
+CREATE POLICY "Owners can update own restaurant" ON restaurants FOR UPDATE TO authenticated
+  USING (id = get_my_restaurant_id());
+
+-- === Users ===
+-- Authenticated users can view their own record
+CREATE POLICY "Users can view own record" ON users FOR SELECT TO authenticated
+  USING (auth_id = auth.uid());
+CREATE POLICY "Users can update own record" ON users FOR UPDATE TO authenticated
+  USING (auth_id = auth.uid());
+
+-- === Menu Categories ===
+CREATE POLICY "Public can view menu categories" ON menu_categories FOR SELECT USING (is_active = TRUE);
+CREATE POLICY "Owners can manage own categories" ON menu_categories FOR ALL TO authenticated
+  USING (restaurant_id = get_my_restaurant_id());
+
+-- === Menu Items ===
+-- Public: customers can view available items
+CREATE POLICY "Public can view available menu items" ON menu_items FOR SELECT USING (is_available = TRUE);
+-- Owners: full CRUD on their own restaurant's items
+CREATE POLICY "Owners can view all own menu items" ON menu_items FOR SELECT TO authenticated
+  USING (restaurant_id = get_my_restaurant_id());
+CREATE POLICY "Owners can insert own menu items" ON menu_items FOR INSERT TO authenticated
+  WITH CHECK (restaurant_id = get_my_restaurant_id());
+CREATE POLICY "Owners can update own menu items" ON menu_items FOR UPDATE TO authenticated
+  USING (restaurant_id = get_my_restaurant_id());
+CREATE POLICY "Owners can delete own menu items" ON menu_items FOR DELETE TO authenticated
+  USING (restaurant_id = get_my_restaurant_id());
+
+-- === Orders ===
+-- Public: customers can place orders
+CREATE POLICY "Public can create orders" ON orders FOR INSERT WITH CHECK (TRUE);
+-- Owners: manage their own restaurant's orders
+CREATE POLICY "Owners can view own orders" ON orders FOR SELECT TO authenticated
+  USING (restaurant_id = get_my_restaurant_id());
+CREATE POLICY "Owners can update own orders" ON orders FOR UPDATE TO authenticated
+  USING (restaurant_id = get_my_restaurant_id());
+
+-- === Admin Users ===
+-- Admin reads are done via SECURITY DEFINER RPCs, but allow self-read
+CREATE POLICY "Admins can view own record" ON admin_users FOR SELECT TO authenticated
+  USING (auth_id = auth.uid());
+
+-- === Notifications ===
+CREATE POLICY "Users can view own notifications" ON notifications FOR SELECT TO authenticated
+  USING (restaurant_id = get_my_restaurant_id() OR user_id IN (SELECT id FROM users WHERE auth_id = auth.uid()));
+CREATE POLICY "System can insert notifications" ON notifications FOR INSERT WITH CHECK (TRUE);
 
 -- =====================================================
 -- ENABLE REAL-TIME REPLICATION

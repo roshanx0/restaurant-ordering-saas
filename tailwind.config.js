@@ -8,7 +8,7 @@ export default {
         "bg-subtle": "#FAFAFA",
         text: "#0A0A0A",
         "text-secondary": "#6B6B6B",
-        accent: "#000000",
+        accent: "rgb(var(--color-accent) / <alpha-value>)",
         "accent-secondary": "#6366F1",
         border: "#E5E5E5",
         success: "#10B981",

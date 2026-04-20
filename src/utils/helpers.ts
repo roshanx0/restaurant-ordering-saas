@@ -1,4 +1,18 @@
 import { APP_CONFIG } from "../config/config";
+import type { MenuItem } from "../config/supabase";
+
+/**
+ * Get translated field from a menu item, falling back to the default value
+ */
+export const getTranslatedField = (
+  item: MenuItem,
+  field: "name" | "description",
+  language: string
+): string | undefined => {
+  if (language === "en") return item[field];
+  const translated = item.translations?.[language]?.[field];
+  return translated || item[field];
+};
 
 /**
  * Format currency value
@@ -7,7 +21,12 @@ export const formatCurrency = (amount: number | undefined | null): string => {
   if (amount === undefined || amount === null || isNaN(amount)) {
     return `${APP_CONFIG.defaultCurrency}0.00`;
   }
-  return `${APP_CONFIG.defaultCurrency}${amount.toFixed(2)}`;
+  // Use locale-aware grouping (commas) and fixed two decimal places
+  const formatted = amount.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${APP_CONFIG.defaultCurrency}${formatted}`;
 };
 
 /**
@@ -22,14 +41,23 @@ export const generateSlug = (name: string): string => {
 };
 
 /**
- * Generate random order number
+ * Generate order number with restaurant name as prefix (sanitized),
+ * fallback to APP_CONFIG.orderPrefix if name not provided.
  */
-export const generateOrderNumber = (): string => {
+export const generateOrderNumber = (restaurantName?: string): string => {
   const timestamp = Date.now().toString().slice(-6);
   const random = Math.floor(Math.random() * 1000)
     .toString()
     .padStart(3, "0");
-  return `${APP_CONFIG.orderPrefix}${timestamp}${random}`;
+  let prefix = APP_CONFIG.orderPrefix;
+  if (restaurantName) {
+    // Sanitize: uppercase, remove non-alphanum, max 6 chars
+    prefix = restaurantName
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .toUpperCase()
+      .substring(0, 6);
+  }
+  return `${prefix}${timestamp}${random}`;
 };
 
 /**
@@ -97,11 +125,23 @@ export const isValidEmail = (email: string): boolean => {
 };
 
 /**
- * Validate phone number (Indian format)
+ * Validate phone number (North American NANP / Canada)
+ * Accepts 10-digit numbers or 11-digit numbers with leading '1' country code.
+ * Rules applied: NPA (area code) and NXX (exchange) cannot start with 0 or 1.
  */
 export const isValidPhone = (phone: string): boolean => {
-  const re = /^[6-9]\d{9}$/;
-  return re.test(phone.replace(/[\s\-()]/g, ""));
+  // Remove all non-digit characters
+  const digits = phone.replace(/\D/g, "");
+  let norm = digits;
+  // Allow optional leading '1' country code
+  if (norm.length === 11 && norm.startsWith("1")) {
+    norm = norm.slice(1);
+  }
+  // Must be exactly 10 digits now
+  if (norm.length !== 10) return false;
+  // NANP: area code (NPA) [2-9][0-9]{2}, central office (NXX) [2-9][0-9]{2}, station [0-9]{4}
+  const re = /^[2-9]\d{2}[2-9]\d{6}$/;
+  return re.test(norm);
 };
 
 /**
@@ -180,13 +220,16 @@ export const copyToClipboard = async (text: string): Promise<boolean> => {
  * Play notification sound
  */
 export const playNotificationSound = () => {
-  const audio = new Audio(
-    "data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBjaP1fPTgjMGHm7A7+OZSA0OVaztl"
-  );
-  audio.volume = 0.3;
-  audio.play().catch(() => {
-    // Ignore if autoplay is blocked
-  });
+  console.log('[playNotificationSound] Called');
+  const audio = new Audio('/notification.mp3');
+  audio.volume = 0.8;
+  audio.play()
+    .then(() => {
+      console.log('[playNotificationSound] Playback started');
+    })
+    .catch((err) => {
+      console.error('[playNotificationSound] Playback failed', err);
+    });
 };
 
 /**

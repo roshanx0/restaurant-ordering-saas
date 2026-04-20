@@ -11,14 +11,18 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@stripe/react-stripe-js": "^6.2.0",
+    "@stripe/stripe-js": "^9.2.0",
     "@supabase/supabase-js": "^2.86.0",
     "crypto-js": "^4.2.0",
     "html2canvas": "^1.4.1",
+    "i18next": "^26.0.5",
     "jspdf": "^3.0.4",
     "lucide-react": "^0.555.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-i18next": "^17.0.3",
     "react-router-dom": "^7.9.6",
     "recharts": "^3.5.1"
   },

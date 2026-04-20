@@ -103,6 +103,26 @@ export const createRestaurantAccount = async (
       throw new Error(result?.[0]?.message || "Failed to create restaurant");
     }
 
+
+    // 4. Create Supabase Auth user so auth.uid() works for RLS
+    const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+      email: data.email.toLowerCase(),
+      password: tempPassword,
+    });
+    console.log("[createRestaurantAccount] signUpData:", signUpData);
+    console.log("[createRestaurantAccount] signUpError:", signUpError);
+
+    if (!signUpError && signUpData && signUpData.user && signUpData.user.id) {
+      console.log("[createRestaurantAccount] Linking auth_id:", signUpData.user.id, "to", data.email.toLowerCase());
+      const { error: linkError, data: linkData } = await supabase.rpc("update_user_auth_id", {
+        p_user_email: data.email.toLowerCase(),
+        p_auth_id: signUpData.user.id,
+      });
+      console.log("[createRestaurantAccount] update_user_auth_id result:", { linkError, linkData });
+    } else {
+      console.warn("[createRestaurantAccount] Skipping link: signUpError or missing user id", { signUpError, signUpData });
+    }
+
     return {
       success: true,
       restaurant: {

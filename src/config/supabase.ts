@@ -48,6 +48,21 @@ export interface Restaurant {
   internal_notes?: string;
   block_reason?: string;
   trial_ends_at?: string;
+  delivery_enabled?: boolean;
+  free_delivery_above?: number;
+  min_delivery_order?: number;
+  delivery_tiers?: { label: string; max_km: number; fee: number }[];
+  welcome_message?: string;
+  theme?: { preset: string };
+  working_hours?: Record<string, { open: string; close: string; closed: boolean }>;
+  payment_info?: {
+    etransfer_email?: string;
+    etransfer_note?: string;
+    wechat_qr_url?: string;
+    wechat_note?: string;
+    enabled_methods?: string[];
+    show_promo_banner?: boolean;
+  };
   created_at: string;
   updated_at: string;
 }
@@ -62,17 +77,39 @@ export interface User {
   created_at: string;
 }
 
-export interface MenuItem {
+export interface MenuCategory {
   id: string;
   restaurant_id: string;
   name: string;
   description?: string;
+  display_order: number;
+  is_active: boolean;
+  translations?: Record<string, { name?: string }>;
+  created_at: string;
+}
+
+export interface MenuItem {
+  id: string;
+  restaurant_id: string;
+  category_id?: string;
+  name: string;
+  description?: string;
   base_price: number;
+  // Optional promotion fields
+  sale_price?: number;
+  on_sale?: boolean;
+  // Per-item discount preferences
+  discount_mode?: string;
+  discount_percent?: number;
+  discount_amount?: number;
   category?: string;
   image_url?: string;
   is_available: boolean;
-  sizes?: { name: string; price: number }[];
+  is_featured?: boolean;
+  sizes?: { name: string; price: number; sale_price?: number }[];
   addons?: { name: string; price: number }[];
+
+  translations?: Record<string, { name?: string; description?: string }>;
   created_at: string;
 }
 
@@ -80,14 +117,18 @@ export interface Order {
   id: string;
   restaurant_id: string;
   order_number: string;
-  order_type: "qr" | "counter" | "phone" | "table";
+  order_type: "qr" | "counter" | "phone" | "table" | "pickup" | "delivery";
   table_number?: string;
   customer_name?: string;
   customer_phone?: string;
+  delivery_address?: string;
+  delivery_fee?: number;
+  estimated_pickup_time?: string;
   items: OrderItem[];
   subtotal: number;
   tax: number;
   discount?: number;
+  tip_amount?: number;
   total: number;
   status:
     | "pending"

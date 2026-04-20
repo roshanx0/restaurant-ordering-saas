@@ -7,6 +7,10 @@ import {
   Phone,
   User,
   MessageSquare,
+  MapPin,
+  ChevronLeft,
+  ChevronRight,
+  Search,
 } from "lucide-react";
 import {
   Card,
@@ -16,13 +20,25 @@ import {
   Textarea,
   Loading,
   Alert,
+  Input,
 } from "../../components/ui";
 import {
   subscribeToOrders,
   updateOrderStatus,
 } from "../../services/restaurantService";
 import type { Order } from "../../config/supabase";
-import { formatDateTime, formatCurrency, playSound } from "../../utils/helpers";
+import { formatDateTime, formatCurrency, playSound, calculateItemPrice } from "../../utils/helpers";
+
+const ORDER_TYPE_LABELS: Record<string, string> = {
+  qr: "Dine In",
+  counter: "Takeaway",
+  phone: "Phone Order",
+  table: "Table Order",
+  pickup: "Pickup",
+  delivery: "Delivery",
+};
+
+const getOrderTypeLabel = (type: string) => ORDER_TYPE_LABELS[type] || type;
 
 const Orders: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -31,6 +47,9 @@ const Orders: React.FC = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("pending");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ORDERS_PER_PAGE = 10;
   const prevOrderCountRef = useRef(0);
 
   useEffect(() => {
@@ -59,13 +78,31 @@ const Orders: React.FC = () => {
   }, []);
 
   const filteredOrders = orders
-    .filter((order) => order.status === statusFilter)
+    .filter((order) => {
+      if (order.status !== statusFilter) return false;
+      if (!searchTerm) return true;
+      const term = searchTerm.toLowerCase();
+      return (
+        (order.order_number || "").toLowerCase().includes(term) ||
+        (order.customer_name || "").toLowerCase().includes(term) ||
+        (order.customer_phone || "").includes(term) ||
+        (order.delivery_address || "").toLowerCase().includes(term) ||
+        formatDateTime(order.created_at).toLowerCase().includes(term)
+      );
+    })
     .sort((a, b) => {
       // Oldest first (FIFO)
       return (
         new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       );
     });
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedOrders = filteredOrders.slice(
+    (safePage - 1) * ORDERS_PER_PAGE,
+    safePage * ORDERS_PER_PAGE
+  );
 
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
     const success = await updateOrderStatus(orderId, newStatus);
@@ -129,10 +166,26 @@ const Orders: React.FC = () => {
         )}
       </div>
 
-      {/* Real-time indicator */}
-      <div className="flex items-center space-x-2 text-sm text-success">
-        <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
-        <span>Live order updates • Sound notifications enabled</span>
+
+      {/* Real-time indicator and sound test */}
+      <div className="flex items-center space-x-4 text-sm text-success">
+        <div className="flex items-center space-x-2">
+          <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
+          <span>Live order updates • Sound notifications enabled</span>
+        </div>
+      </div>
+
+      {/* Search */}
+      <div className="max-w-md">
+        <Input
+          placeholder="Search orders..."
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setCurrentPage(1);
+          }}
+          icon={<Search className="w-5 h-5" />}
+        />
       </div>
 
       {/* Status Filter */}
@@ -140,12 +193,14 @@ const Orders: React.FC = () => {
         {["pending", "accepted", "completed", "cancelled"].map((status) => (
           <button
             key={status}
-            onClick={() => setStatusFilter(status)}
-            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-              statusFilter === status
-                ? "bg-accent text-white"
-                : "bg-bg-subtle text-text-secondary hover:bg-border"
-            }`}
+            onClick={() => {
+              setStatusFilter(status);
+              setCurrentPage(1);
+            }}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${statusFilter === status
+              ? "bg-accent text-white"
+              : "bg-bg-subtle text-text-secondary hover:bg-border"
+              }`}
           >
             {status.charAt(0).toUpperCase() + status.slice(1)}
             {status === "pending" && ` (${pendingCount})`}
@@ -166,12 +221,11 @@ const Orders: React.FC = () => {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {filteredOrders.map((order) => (
+          {paginatedOrders.map((order) => (
             <Card
               key={order.id}
-              className={`hover:shadow-lg transition-shadow ${
-                order.status === "pending" ? "border-l-4 border-l-warning" : ""
-              }`}
+              className={`hover:shadow-lg transition-shadow ${order.status === "pending" ? "border-l-4 border-l-warning" : ""
+                }`}
             >
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 {/* Order Info */}
@@ -197,11 +251,22 @@ const Orders: React.FC = () => {
                     <div className="flex items-center space-x-2 text-text-secondary">
                       <Package className="w-4 h-4" />
                       <span>
-                        {order.order_type} •{" "}
-                        {order.table_number && `Table ${order.table_number}`}
-                        {!order.table_number && "Takeaway"}
+                        {getOrderTypeLabel(order.order_type)}
+                        {order.table_number && ` • Table ${order.table_number}`}
                       </span>
                     </div>
+                    {order.delivery_address && (
+                      <div className="flex items-center space-x-2 text-text-secondary">
+                        <MapPin className="w-4 h-4" />
+                        <span className="truncate">{order.delivery_address}</span>
+                      </div>
+                    )}
+                    {order.estimated_pickup_time && (
+                      <div className="flex items-center space-x-2 text-text-secondary">
+                        <Clock className="w-4 h-4" />
+                        <span>Pickup at {order.estimated_pickup_time}</span>
+                      </div>
+                    )}
                     {order.customer_phone && (
                       <div className="flex items-center space-x-2 text-text-secondary">
                         <Phone className="w-4 h-4" />
@@ -311,6 +376,54 @@ const Orders: React.FC = () => {
         </div>
       )}
 
+      {/* Pagination */}
+      {filteredOrders.length > ORDERS_PER_PAGE && (
+        <div className="flex items-center justify-center gap-4 bg-white rounded-lg border border-border px-4 py-3">
+          <p className="text-sm text-text-secondary">
+            {(safePage - 1) * ORDERS_PER_PAGE + 1}–{Math.min(safePage * ORDERS_PER_PAGE, filteredOrders.length)} of {filteredOrders.length}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={safePage <= 1}
+              className="p-2 rounded-lg border border-border hover:bg-bg-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+              .reduce<(number | string)[]>((acc, p, idx, arr) => {
+                if (idx > 0 && p - arr[idx - 1] > 1) acc.push(`dots-${p}`);
+                acc.push(p);
+                return acc;
+              }, [])
+              .map((p) =>
+                typeof p === "string" ? (
+                  <span key={p} className="px-1 text-text-secondary">…</span>
+                ) : (
+                  <button
+                    key={p}
+                    onClick={() => setCurrentPage(p)}
+                    className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${safePage === p
+                      ? "bg-accent text-white"
+                      : "border border-border hover:bg-bg-subtle text-text-secondary"
+                      }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage >= totalPages}
+              className="p-2 rounded-lg border border-border hover:bg-bg-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Order Details Modal */}
       <OrderDetailsModal
         isOpen={showDetailsModal}
@@ -365,8 +478,8 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
               order.status === "completed"
                 ? "success"
                 : order.status === "pending"
-                ? "warning"
-                : "neutral"
+                  ? "warning"
+                  : "neutral"
             }
           >
             {order.status}
@@ -391,12 +504,24 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             )}
             <p className="text-text-secondary">
               <strong className="text-text">Order Type:</strong>{" "}
-              {order.order_type}
+              {getOrderTypeLabel(order.order_type)}
             </p>
             {order.table_number && (
               <p className="text-text-secondary">
                 <strong className="text-text">Table:</strong>{" "}
                 {order.table_number}
+              </p>
+            )}
+            {order.delivery_address && (
+              <p className="text-text-secondary">
+                <strong className="text-text">Delivery Address:</strong>{" "}
+                {order.delivery_address}
+              </p>
+            )}
+            {order.estimated_pickup_time && (
+              <p className="text-text-secondary">
+                <strong className="text-text">Pickup Time:</strong>{" "}
+                {order.estimated_pickup_time}
               </p>
             )}
           </div>
@@ -405,32 +530,56 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         {/* Order Items */}
         <div>
           <h4 className="font-semibold text-text mb-3">Order Items</h4>
+          {/* Debug log removed to fix TS2322 error. If needed, use useEffect or log elsewhere. */}
           <div className="space-y-3">
-            {order.items?.map((item: any, index: number) => (
-              <div
-                key={index}
-                className="flex items-start justify-between p-3 bg-bg-subtle rounded-lg"
-              >
-                <div className="flex-1">
-                  <p className="font-medium text-text">
-                    {item.quantity}x {item.name}
+            {order.items?.map((item: any, index: number) => {
+              // Robust price extraction logic
+              const quantity = item.quantity || item.qty || 1;
+              let price = 0;
+              if (item.item_total && item.item_total > 0) {
+                price = item.item_total;
+              } else if (item.price && item.price > 0) {
+                price = item.price * quantity;
+              } else if (item.base_price !== undefined) {
+                price = calculateItemPrice(
+                  item.base_price,
+                  item.selected_size,
+                  item.selected_addons
+                ) * quantity;
+              } else if (item.subtotal && item.subtotal > 0) {
+                price = item.subtotal;
+              }
+              return (
+                <div
+                  key={index}
+                  className="flex items-start justify-between p-3 bg-bg-subtle rounded-lg"
+                >
+                  <div className="flex-1">
+                    <p className="font-medium text-text">
+                      {quantity}x {item.item || item.name || 'Unknown Item'}
+                    </p>
+                    {(item.selected_size || item.size) && (
+                      <p className="text-sm text-text-secondary">
+                        Size: {item.selected_size?.name || item.size}
+                      </p>
+                    )}
+                    {((item.selected_addons && item.selected_addons.length > 0) || (item.addons && item.addons.length > 0)) && (
+                      <p className="text-sm text-text-secondary">
+                        Add-ons: {(item.selected_addons || item.addons)?.map((a: any) => typeof a === 'string' ? a : a.name).join(", ")}
+                      </p>
+                    )}
+                    {item.special_instructions && (
+                      <p className="text-sm text-accent-secondary italic">
+                        Note: {item.special_instructions}
+                      </p>
+                    )}
+                  </div>
+                  <p className="font-semibold text-text">
+                    {formatCurrency(price)}
                   </p>
-                  {item.size && (
-                    <p className="text-sm text-text-secondary">
-                      Size: {item.size}
-                    </p>
-                  )}
-                  {item.addons && item.addons.length > 0 && (
-                    <p className="text-sm text-text-secondary">
-                      Add-ons: {item.addons.join(", ")}
-                    </p>
-                  )}
                 </div>
-                <p className="font-semibold text-text">
-                  {formatCurrency(item.item_total || item.subtotal || 0)}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -438,21 +587,33 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         <div className="border-t border-border pt-4 space-y-2">
           <div className="flex justify-between text-text-secondary">
             <span>Subtotal</span>
-            <span>{formatCurrency(order.subtotal)}</span>
+            <span>{formatCurrency(Number(order.subtotal))}</span>
           </div>
           <div className="flex justify-between text-text-secondary">
             <span>Tax</span>
-            <span>{formatCurrency(order.tax)}</span>
+            <span>{formatCurrency(Number(order.tax))}</span>
           </div>
-          {order.discount && order.discount > 0 && (
+          {Number(order.delivery_fee) > 0 && (
+            <div className="flex justify-between text-text-secondary">
+              <span>Delivery Fee</span>
+              <span>{formatCurrency(Number(order.delivery_fee))}</span>
+            </div>
+          )}
+          {Number(order.tip_amount) > 0 && (
+            <div className="flex justify-between text-text-secondary">
+              <span>Tip</span>
+              <span>{formatCurrency(Number(order.tip_amount))}</span>
+            </div>
+          )}
+          {Number(order.discount) > 0 && (
             <div className="flex justify-between text-success">
               <span>Discount</span>
-              <span>-{formatCurrency(order.discount)}</span>
+              <span>-{formatCurrency(Number(order.discount))}</span>
             </div>
           )}
           <div className="flex justify-between text-lg font-bold text-text pt-2 border-t border-border">
             <span>Total</span>
-            <span>{formatCurrency(order.total)}</span>
+            <span>{formatCurrency(Number(order.total))}</span>
           </div>
         </div>
 

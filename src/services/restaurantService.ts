@@ -1,5 +1,5 @@
 import { supabase } from "../config/supabase";
-import type { Order, MenuItem } from "../config/supabase";
+import type { Order, MenuItem, MenuCategory } from "../config/supabase";
 
 /**
  * Restaurant API Service
@@ -150,15 +150,252 @@ export const deleteMenuItem = async (itemId: string) => {
   return !error;
 };
 
-// Create order (manual or from customer)
-export const createOrder = async (order: Partial<Order>) => {
+// =====================================================
+// Menu Categories
+// =====================================================
+
+// Fetch categories for a restaurant
+export const getMenuCategories = async (
+  restaurantId: string
+): Promise<MenuCategory[]> => {
   const { data, error } = await supabase
-    .from("orders")
-    .insert([order])
+    .from("menu_categories")
+    .select("*")
+    .eq("restaurant_id", restaurantId)
+    .eq("is_active", true)
+    .order("display_order", { ascending: true });
+
+  if (error) {
+    console.error("Error fetching categories:", error);
+    return [];
+  }
+  return data || [];
+};
+
+// Create a new category
+export const createMenuCategory = async (
+  restaurantId: string,
+  name: string,
+  translations?: Record<string, { name?: string }>
+): Promise<MenuCategory | null> => {
+  const { data, error } = await supabase
+    .from("menu_categories")
+    .insert([{ restaurant_id: restaurantId, name: name.trim(), translations: translations || {} }])
     .select()
     .single();
 
+  if (error) {
+    console.error("Error creating category:", error);
+    return null;
+  }
+  return data;
+};
+
+// Delete (deactivate) a menu category
+export const deleteMenuCategory = async (categoryId: string) => {
+  const { error } = await supabase
+    .from("menu_categories")
+    .update({ is_active: false })
+    .eq("id", categoryId);
+
+  return !error;
+};
+
+// Update restaurant settings
+export const updateRestaurantSettings = async (
+  restaurantId: string,
+  settings: Record<string, unknown>
+) => {
+  const { data, error } = await supabase
+    .from("restaurants")
+    .update({ ...settings, updated_at: new Date().toISOString() })
+    .eq("id", restaurantId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error updating restaurant settings:", error);
+    return null;
+  }
+  return data;
+};
+
+// Fetch restaurant preferences (including last_discount_pref)
+export const getRestaurantPreferences = async (restaurantId: string) => {
+  try {
+    const { data, error } = await supabase
+      .from('restaurants')
+      .select('last_discount_pref')
+      .eq('id', restaurantId)
+      .single();
+
+    if (error || !data) return null;
+    return data.last_discount_pref || null;
+  } catch (e) {
+    console.error('getRestaurantPreferences error', e);
+    return null;
+  }
+};
+
+// Create order (manual or from customer)
+export const createOrder = async (order: Partial<Order>) => {
+  const { data, error } = await supabase
+    .rpc("public_create_order", { p_order: order });
+
   return { data, error };
+};
+
+// Validate a coupon for a restaurant. Returns { valid: boolean, coupon?: {...} }
+export const validateCoupon = async (
+  restaurantId: string,
+  code: string,
+  subtotal = 0 // subtotal in dollars
+) => {
+  try {
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .eq('restaurant_id', restaurantId)
+      .ilike('code', code)
+      .limit(1)
+      .single();
+
+    if (error || !data) return { valid: false };
+
+    const coupon: any = data;
+
+    // check active
+    if (!coupon.is_active) return { valid: false };
+
+    // check expiry
+    if (coupon.expires_at && new Date(coupon.expires_at) <= new Date()) return { valid: false };
+
+    // check min_amount (stored in cents) against subtotal (dollars)
+    if (coupon.min_amount && Number(coupon.min_amount) > Math.round(subtotal * 100)) return { valid: false };
+
+    // normalize amount values for client: convert cents -> dollars for 'amount' type
+    const normalized = { ...coupon };
+    if (normalized.type === 'amount') {
+      normalized.value = Number(normalized.value) / 100;
+      normalized.min_amount = Number(normalized.min_amount) / 100;
+    } else {
+      normalized.value = Number(normalized.value);
+      normalized.min_amount = Number(normalized.min_amount) / 100;
+    }
+
+    return { valid: true, coupon: normalized };
+  } catch (e) {
+    console.error('validateCoupon error', e);
+    return { valid: false };
+  }
+};
+
+// Fetch active coupons for a restaurant
+export const getActiveCoupons = async (restaurantId: string) => {
+  try {
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .eq('restaurant_id', restaurantId)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('getActiveCoupons error', error);
+      return [];
+    }
+    return data || [];
+  } catch (e) {
+    console.error('getActiveCoupons unexpected error', e);
+    return [];
+  }
+};
+
+// Get a single order by order_number
+export const getOrderByNumber = async (
+  restaurantId: string,
+  orderNumber: string
+): Promise<Order | null> => {
+  try {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("restaurant_id", restaurantId)
+      .eq("order_number", orderNumber)
+      .single();
+
+    if (error) {
+      console.debug("getOrderByNumber error:", error);
+      return null;
+    }
+    return data as Order;
+  } catch (e) {
+    console.debug("getOrderByNumber unexpected error:", e);
+    return null;
+  }
+};
+
+// Subscribe to a single order by order_number for customer realtime updates
+export const subscribeToOrder = (
+  restaurantId: string,
+  orderNumber: string,
+  callback: (order: Order | null, source?: "initial" | "realtime") => void
+) => {
+  const fetchOrder = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .eq("order_number", orderNumber)
+        .single();
+
+      if (error) {
+        console.debug("subscribeToOrder fetch error:", error);
+      }
+
+      if (data) {
+        callback(data as Order, "initial");
+      } else {
+        callback(null, "initial");
+      }
+    } catch (e) {
+      console.debug("subscribeToOrder unexpected error:", e);
+      callback(null, "initial");
+    }
+  };
+
+  // initial fetch
+  fetchOrder();
+
+  const channel = supabase
+    .channel(`order-${restaurantId}-${orderNumber}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "orders",
+        filter: `restaurant_id=eq.${restaurantId},order_number=eq.${orderNumber}`,
+      },
+      async (payload) => {
+        console.debug("subscribeToOrder received event:", payload?.eventType, payload?.new, payload?.old);
+        // If Supabase provides the new row in payload, use it directly to avoid an extra fetch.
+        if (payload && (payload as any).new) {
+          try {
+            callback((payload as any).new as Order, "realtime");
+            return;
+          } catch (e) {
+            console.debug("subscribeToOrder callback error with payload.new:", e);
+          }
+        }
+        // Fallback: fetch the latest row from the DB
+        await fetchOrder();
+      }
+    )
+    .subscribe();
+
+  return channel;
 };
 
 // Get restaurant stats
@@ -170,7 +407,7 @@ export const getRestaurantStats = async (restaurantId: string) => {
     const [
       { data: todayOrders },
       { data: pendingOrders },
-      { count: totalOrders },
+      { count: totalMenuItems },
     ] = await Promise.all([
       supabase
         .from("orders")
@@ -179,35 +416,34 @@ export const getRestaurantStats = async (restaurantId: string) => {
         .gte("created_at", today.toISOString()),
       supabase
         .from("orders")
-        .select("*")
+        .select("id")
         .eq("restaurant_id", restaurantId)
         .eq("status", "pending"),
       supabase
-        .from("orders")
+        .from("menu_items")
         .select("*", { count: "exact", head: true })
         .eq("restaurant_id", restaurantId),
     ]);
 
-    const completedToday =
-      todayOrders?.filter((o) => o.status === "completed").length || 0;
-    const revenueToday =
+    const todayOrderCount = todayOrders?.length || 0;
+    const todayRevenue =
       todayOrders
-        ?.filter((o) => o.status === "completed")
+        ?.filter((o) => ["completed", "accepted", "preparing", "ready"].includes(o.status))
         .reduce((sum, o) => sum + (o.total || 0), 0) || 0;
 
     return {
       pendingOrders: pendingOrders?.length || 0,
-      completedToday,
-      revenueToday,
-      totalOrders: totalOrders || 0,
+      todayOrders: todayOrderCount,
+      todayRevenue,
+      totalMenuItems: totalMenuItems || 0,
     };
   } catch (error) {
     console.error("Error fetching restaurant stats:", error);
     return {
       pendingOrders: 0,
-      completedToday: 0,
-      revenueToday: 0,
-      totalOrders: 0,
+      todayOrders: 0,
+      todayRevenue: 0,
+      totalMenuItems: 0,
     };
   }
 };
