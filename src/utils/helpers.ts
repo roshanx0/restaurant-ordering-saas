@@ -125,11 +125,23 @@ export const isValidEmail = (email: string): boolean => {
 };
 
 /**
- * Validate phone number (Indian format)
+ * Validate phone number (North American NANP / Canada)
+ * Accepts 10-digit numbers or 11-digit numbers with leading '1' country code.
+ * Rules applied: NPA (area code) and NXX (exchange) cannot start with 0 or 1.
  */
 export const isValidPhone = (phone: string): boolean => {
-  const re = /^[6-9]\d{9}$/;
-  return re.test(phone.replace(/[\s\-()]/g, ""));
+  // Remove all non-digit characters
+  const digits = phone.replace(/\D/g, "");
+  let norm = digits;
+  // Allow optional leading '1' country code
+  if (norm.length === 11 && norm.startsWith("1")) {
+    norm = norm.slice(1);
+  }
+  // Must be exactly 10 digits now
+  if (norm.length !== 10) return false;
+  // NANP: area code (NPA) [2-9][0-9]{2}, central office (NXX) [2-9][0-9]{2}, station [0-9]{4}
+  const re = /^[2-9]\d{2}[2-9]\d{6}$/;
+  return re.test(norm);
 };
 
 /**

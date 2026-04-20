@@ -1222,7 +1222,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    if (!isValidPhone(customerPhone)) {
+    // Phone is required for delivery and pickup orders; optional for dine-in/takeaway
+    if ((orderType === "delivery" || orderType === "pickup") && !isValidPhone(customerPhone)) {
       setError(t('validation.validPhone'));
       return;
     }
@@ -1608,7 +1609,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({
             value={customerPhone}
             onChange={(e) => setCustomerPhone(e.target.value)}
             placeholder={t('checkout.phonePlaceholder')}
-            required
+            required={orderType === "delivery" || orderType === "pickup"}
             helperText={t('checkout.phoneHelper')}
           />
 
